@@ -15,8 +15,8 @@ function showTab(name) {
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
   restoreTogglesFromCcs();
   applyKbdHints();
-  if (name === 'pattern' && typeof window._fitGrid === 'function') {
-    setTimeout(() => window._fitGrid(state.visibleSteps || 64), 40);
+  if (name === 'pattern') {
+    setTimeout(() => fitVisibleSteps(state.visibleSteps || 64), 40);
   }
   if (name === 'playlist') refreshPlaylistMenus();
   if (name === 'sequencer') renderSeqGrid();

@@ -124,7 +124,7 @@ function applyProject(p) {
   persistSession();
   buildGrid();
   try { refreshLibrarySelect(); } catch (e) { errs.push('library-list'); }
-  try { if (typeof window._refreshRowSelect === 'function') window._refreshRowSelect(); } catch (e) { errs.push('rows-list'); }
+  try { refreshRowSelect(); } catch (e) { errs.push('rows-list'); }
   updateClockReadout();
   updateChainChrome();
   setStatus(errs.length ? ('Project loaded with errors: ' + errs.join(', '))

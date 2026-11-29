@@ -174,29 +174,30 @@ function initSelectionButtons() {
   });
 }
 
-function initGridZoom() {
-  let gridZoom = 22;
-  function applyGridZoom() {
-    const grid = document.getElementById('patternGrid');
-    if (grid) grid.style.setProperty('--cell', gridZoom + 'px');
-  }
-  window._fitGrid = fitVisibleSteps;
-  function fitVisibleSteps(n) {
-    state.visibleSteps = n;
-    buildGrid();
-    const wrap = document.querySelector('.grid-wrap');
-    const grid = document.getElementById('patternGrid');
-    if (!wrap || !grid) return;
-    const chrome = 72 + (n * 2) + 16;
-    const avail = wrap.clientWidth - chrome;
-    gridZoom = Math.max(8, Math.min(40, Math.floor(avail / n)));
+// Cell size of the pattern grid in px; changed by the zoom buttons and by fitVisibleSteps().
+let gridZoom = 22;
+function applyGridZoom() {
+  const grid = document.getElementById('patternGrid');
+  if (grid) grid.style.setProperty('--cell', gridZoom + 'px');
+}
+function fitVisibleSteps(n) {
+  state.visibleSteps = n;
+  buildGrid();
+  const wrap = document.querySelector('.grid-wrap');
+  const grid = document.getElementById('patternGrid');
+  if (!wrap || !grid) return;
+  const chrome = 72 + (n * 2) + 16;
+  const avail = wrap.clientWidth - chrome;
+  gridZoom = Math.max(8, Math.min(40, Math.floor(avail / n)));
+  applyGridZoom();
+  for (let i = 0; i < 24 && grid.scrollWidth > wrap.clientWidth && gridZoom > 8; i++) {
+    gridZoom -= 1;
     applyGridZoom();
-    for (let i = 0; i < 24 && grid.scrollWidth > wrap.clientWidth && gridZoom > 8; i++) {
-      gridZoom -= 1;
-      applyGridZoom();
-    }
-    persistSession();
   }
+  persistSession();
+}
+
+function initGridZoom() {
   document.querySelectorAll('[data-fit]').forEach(btn => {
     btn.addEventListener('click', () => fitVisibleSteps(parseInt(btn.dataset.fit, 10)));
   });
@@ -306,25 +307,24 @@ function initBandClipboard() {
   });
 }
 
+function refreshRowSelect() {
+  const sel = document.getElementById('rowLibrary');
+  if (!sel) return;
+  const keep = sel.value;
+  const lib = loadRows();
+  const names = Object.keys(lib).sort();
+  sel.innerHTML = '<option value="">— rows —</option>';
+  names.forEach(n => {
+    const o = document.createElement('option');
+    o.value = n; o.textContent = n;
+    sel.appendChild(o);
+  });
+  if (keep && lib[keep]) sel.value = keep;
+}
 function initRowTools() {
   function selectedBandIdx() {
     if (state.selectedBands && state.selectedBands.length) return state.selectedBands.slice();
     return [state.focusedBand ?? 0];
-  }
-  window._refreshRowSelect = refreshRowSelect;
-  function refreshRowSelect() {
-    const sel = document.getElementById('rowLibrary');
-    if (!sel) return;
-    const keep = sel.value;
-    const lib = loadRows();
-    const names = Object.keys(lib).sort();
-    sel.innerHTML = '<option value="">— rows —</option>';
-    names.forEach(n => {
-      const o = document.createElement('option');
-      o.value = n; o.textContent = n;
-      sel.appendChild(o);
-    });
-    if (keep && lib[keep]) sel.value = keep;
   }
   function applyRowTools(kind) {
     pushUndo();
