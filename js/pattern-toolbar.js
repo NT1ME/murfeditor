@@ -2,7 +2,7 @@
 // (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- Pattern toolbar ----------
-function initPatternToolbar() {
+function initPatternSettings() {
   const slot = document.getElementById('patternSlot');
   for (let i = 1; i <= 24; i++) {
     if (i === 1 || i === 13) continue;
@@ -37,7 +37,9 @@ function initPatternToolbar() {
       lfoBox.select();
     }
   });
+}
 
+function initPatternActions() {
   document.getElementById('btnSendPattern').addEventListener('click', () => {
     flashBtn('btnSendPattern');
     sendCurrentPattern();
@@ -99,60 +101,63 @@ function initPatternToolbar() {
     buildGrid();
     maybeAutoSend();
   });
+}
 
-  function selectedBandsList() {
-    const b = (state.selectedBands && state.selectedBands.length) ? state.selectedBands.slice().sort((a,c) => a-c) : [0,1,2,3,4,5,6,7];
-    return b;
-  }
-  function selectedStepsList() {
-    if (state.selectedSteps && state.selectedSteps.length) return state.selectedSteps.slice().sort((a,c) => a-c);
-    let max = 1;
-    selectedBandsList().forEach(i => { max = Math.max(max, state.pattern.bands[i].length || 1); });
-    const out = [];
-    for (let s = 1; s <= max; s++) out.push(s);
-    return out;
-  }
-  function invertSelection() {
-    flashBtn('btnInvertSel');
-    pushUndo();
-    const bands = selectedBandsList();
-    const steps = selectedStepsList();
-    bands.forEach(i => {
-      const band = state.pattern.bands[i];
-      steps.forEach(s => {
-        if (s < 1 || s > 64) return;
-        if (s > band.length) band.length = s;
-        if (band.steps.has(s)) band.steps.delete(s);
-        else band.steps.add(s);
-      });
+function selectedBandsList() {
+  const b = (state.selectedBands && state.selectedBands.length) ? state.selectedBands.slice().sort((a,c) => a-c) : [0,1,2,3,4,5,6,7];
+  return b;
+}
+function selectedStepsList() {
+  if (state.selectedSteps && state.selectedSteps.length) return state.selectedSteps.slice().sort((a,c) => a-c);
+  let max = 1;
+  selectedBandsList().forEach(i => { max = Math.max(max, state.pattern.bands[i].length || 1); });
+  const out = [];
+  for (let s = 1; s <= max; s++) out.push(s);
+  return out;
+}
+function invertSelection() {
+  flashBtn('btnInvertSel');
+  pushUndo();
+  const bands = selectedBandsList();
+  const steps = selectedStepsList();
+  bands.forEach(i => {
+    const band = state.pattern.bands[i];
+    steps.forEach(s => {
+      if (s < 1 || s > 64) return;
+      if (s > band.length) band.length = s;
+      if (band.steps.has(s)) band.steps.delete(s);
+      else band.steps.add(s);
     });
-    buildGrid();
-    maybeAutoSend();
+  });
+  buildGrid();
+  maybeAutoSend();
+}
+function flipSelection() {
+  flashBtn('btnFlipSel');
+  pushUndo();
+  const bands = selectedBandsList();
+  const steps = selectedStepsList();
+  const pairs = Math.floor(bands.length / 2);
+  for (let p = 0; p < pairs; p++) {
+    const a = bands[p];
+    const b = bands[bands.length - 1 - p];
+    steps.forEach(s => {
+      if (s < 1 || s > 64) return;
+      const ba = state.pattern.bands[a];
+      const bb = state.pattern.bands[b];
+      if (s > ba.length) ba.length = s;
+      if (s > bb.length) bb.length = s;
+      const onA = ba.steps.has(s);
+      const onB = bb.steps.has(s);
+      if (onB) ba.steps.add(s); else ba.steps.delete(s);
+      if (onA) bb.steps.add(s); else bb.steps.delete(s);
+    });
   }
-  function flipSelection() {
-    flashBtn('btnFlipSel');
-    pushUndo();
-    const bands = selectedBandsList();
-    const steps = selectedStepsList();
-    const pairs = Math.floor(bands.length / 2);
-    for (let p = 0; p < pairs; p++) {
-      const a = bands[p];
-      const b = bands[bands.length - 1 - p];
-      steps.forEach(s => {
-        if (s < 1 || s > 64) return;
-        const ba = state.pattern.bands[a];
-        const bb = state.pattern.bands[b];
-        if (s > ba.length) ba.length = s;
-        if (s > bb.length) bb.length = s;
-        const onA = ba.steps.has(s);
-        const onB = bb.steps.has(s);
-        if (onB) ba.steps.add(s); else ba.steps.delete(s);
-        if (onA) bb.steps.add(s); else bb.steps.delete(s);
-      });
-    }
-    buildGrid();
-    maybeAutoSend();
-  }
+  buildGrid();
+  maybeAutoSend();
+}
+
+function initSelectionButtons() {
   document.getElementById('btnInvertSel')?.addEventListener('click', invertSelection);
   document.getElementById('btnFlipSel')?.addEventListener('click', flipSelection);
 
@@ -167,7 +172,9 @@ function initPatternToolbar() {
       maybeAutoSend();
     });
   });
+}
 
+function initGridZoom() {
   let gridZoom = 22;
   function applyGridZoom() {
     const grid = document.getElementById('patternGrid');
@@ -203,7 +210,9 @@ function initPatternToolbar() {
   });
   window.addEventListener('resize', () => fitVisibleSteps(state.visibleSteps));
   setTimeout(() => fitVisibleSteps(state.visibleSteps), 50);
+}
 
+function initBandClipboard() {
   document.getElementById('btnUndo').addEventListener('click', () => { flashBtn('btnUndo'); undo(); });
   document.getElementById('btnRedo').addEventListener('click', () => { flashBtn('btnRedo'); redo(); });
   document.getElementById('btnCopyBand').addEventListener('click', () => {
@@ -295,8 +304,9 @@ function initPatternToolbar() {
     buildGrid();
     setStatus('Selection collapsed to caret');
   });
+}
 
-        
+function initRowTools() {
   function selectedBandIdx() {
     if (state.selectedBands && state.selectedBands.length) return state.selectedBands.slice();
     return [state.focusedBand ?? 0];
@@ -391,7 +401,9 @@ function initPatternToolbar() {
     });
   });
   refreshRowSelect();
+}
 
+function initPatternClipboard() {
   document.getElementById('btnInitPattern').addEventListener('click', () => {
     flashBtn('btnInitPattern');
     pushUndo();
@@ -429,7 +441,9 @@ function initPatternToolbar() {
     maybeAutoSend();
     setStatus('Pattern pasted');
   });
+}
 
+function initSyxFiles() {
   document.getElementById('btnExportSyx').addEventListener('click', () => {
     try {
       const syx = buildPatternSysex();
@@ -547,4 +561,15 @@ function initPatternToolbar() {
     await ingestSyxFiles(e.target.files);
     e.target.value = '';
   });
+}
+
+function initPatternToolbar() {
+  initPatternSettings();
+  initPatternActions();
+  initSelectionButtons();
+  initGridZoom();
+  initBandClipboard();
+  initRowTools();
+  initPatternClipboard();
+  initSyxFiles();
 }
