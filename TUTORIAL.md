@@ -276,11 +276,14 @@ its **bars** to the total length of the chain you recorded over (4 + 4 + 8 =
 
 Two things about clip rows:
 
-- A clip plays **once**, from the top of its row. It doesn't repeat to fill a
-  longer row, even though the row's label may say "clean passes". Make the
-  row as long as the stretch you recorded.
-- A free-length clip's length is wherever its *last event* happened (at least
-  one bar), not when you hit Backslash.
+- A clip **repeats to fill its row**. A 2-bar clip in an 8-bar row plays four
+  times, and the row's label says "4 clean passes". If the row isn't a whole
+  number of clip lengths, the last pass is cut off where the row ends (any
+  held note is released there).
+- A free-length clip's length is wherever its *last event* happened, rounded
+  up to whole bars, not when you hit Backslash. A clip recorded over the whole
+  chain only needs one row as long as the chain. Use a short clip in a long
+  row when you want it to loop.
 
 The header **Play clip** (Cmd+Shift+Enter) plays a clip on its own and starts
 its own clock. With Ableton driving, use the clip list instead. **Loop**,

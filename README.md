@@ -679,6 +679,14 @@ occupies however many bars you've set for it — that's how you line a clip
 up with, say, pattern row 3: give it two empty clip rows first, then the
 real clip on the third row.
 
+A clip repeats to fill its row. Give a one-bar clip a four-bar row and it
+plays four times, and the row's label says so ("4 clean passes"). If the row
+isn't a whole number of clip lengths, the last pass is cut off where the row
+ends, and any note the clip was holding is released at that point. A
+fixed-length take (Length (bars) above 0) repeats at exactly that length. A
+free-length take repeats at its last event's time rounded up to whole bars,
+with that last event kept inside the pass.
+
 The clip list doesn't need to span the whole pattern list either. A single
 four-bar clip sitting under a twelve-bar pattern list will play its four
 bars and then simply go quiet for the rest of the list, unless you've set

@@ -5151,6 +5151,7 @@
         state.playlist.clipRunning = false;
       }
       if (state.sequencer && typeof seqStopSilent === 'function') seqStopSilent();
+      if (typeof releaseClipHeld === 'function') releaseClipHeld();
     }
     function punchOut() {
       const c = state.clock;
@@ -6277,18 +6278,43 @@
       }
       return null;
     }
+    // How long one pass of a clip lasts when a clip row repeats it to fill
+    // the row. A fixed-length take is exactly its bars. A free-length take
+    // is rounded up to whole bars with its last event strictly inside, so
+    // a final note-off at the very end of the take still fires on every
+    // pass instead of landing on the next pass's tick 0.
+    function clipLoopTicks(clip) {
+      if (!clip) return 0;
+      if (clip.bars && clip.bars > 0) return clip.bars * 96;
+      let maxT = 0;
+      (clip.events || []).forEach(ev => { if (ev.t > maxT) maxT = ev.t; });
+      return Math.max(1, Math.ceil((maxT + 1) / 96)) * 96;
+    }
+    // A pass cut off by the end of its row (or by Stop) can leave a clip's
+    // note-on without its note-off, so those are released explicitly.
+    function releaseClipHeld() {
+      const p = state.playlist;
+      (p.clipHeld || []).forEach(n => { sendNoteOff(n); lightPerfNote(n, false); });
+      p.clipHeld = [];
+    }
     function firePlaylistClips() {
       const p = state.playlist;
       if (!p.clipRunning || !p.clipCount) return;
       const t = p.clipTick || 0;
       const hit = clipRowAtTick(t);
+      const rowNow = hit ? hit.i : -1;
+      if (p.clipFiredRow !== rowNow) { releaseClipHeld(); p.clipFiredRow = rowNow; }
       if (!hit || !hit.row || !hit.row.name) return;
       const clip = state.clock.clips && state.clock.clips[hit.row.name];
       if (!clip || !clip.events) return;
-      const local = t - hit.start;
+      const len = clipLoopTicks(clip);
+      const local = (t - hit.start) % len;
+      p.clipHeld = p.clipHeld || [];
       clip.events.forEach(ev => {
-        if (ev.t !== local) return;
+        if (ev.t % len !== local) return;
         if (ev.kind === 'on' && isTrigSustainNote(ev.note)) p.needStartAfterTs = true;
+        if (ev.kind === 'on' && !p.clipHeld.includes(ev.note)) p.clipHeld.push(ev.note);
+        if (ev.kind === 'off') p.clipHeld = p.clipHeld.filter(n => n !== ev.note);
         playClipEvent(ev);
       });
     }
@@ -6296,7 +6322,7 @@
       if (!row || !row.name) return { text: 'empty · ' + ((row && row.bars) || 4) + ' bars', cls: '' };
       const clip = state.clock.clips && state.clock.clips[row.name];
       const want = Math.max(1, row.bars || 4) * 96;
-      const have = clip ? clipDurationTicks(clip) : 0;
+      const have = clip ? clipLoopTicks(clip) : 0;
       if (!have) return { text: row.name + ' · ' + row.bars + ' bars', cls: '' };
       const clean = have && want % have === 0;
       const text = clean
@@ -6506,6 +6532,7 @@
     function finishClipList() {
       const p = state.playlist;
       const mode = p.clipPlayMode || 'loop';
+      releaseClipHeld();
       if (mode === 'loop') {
         p.clipTick = 0;
         p.clipIndex = 0;
