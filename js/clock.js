@@ -53,17 +53,17 @@ function longestBand() {
 }
 function clipDurationTicks(clip) {
   if (!clip) return 0;
-  if (clip.bars && clip.bars > 0) return clip.bars * 96;
+  if (clip.bars && clip.bars > 0) return clip.bars * TICKS_PER_BAR;
   let maxT = 0;
   (clip.events || []).forEach(ev => { if (ev.t > maxT) maxT = ev.t; });
-  return Math.max(maxT, 96);
+  return Math.max(maxT, TICKS_PER_BAR);
 }
 function updateClipProgress() {
   const c = state.clock;
   const bar = document.getElementById('clipProgressBar');
   const read = document.getElementById('clipProgressRead');
   const recFixed = c.recording && c.clipBars > 0;
-  const recLen = recFixed ? c.clipBars * 96 : 0;
+  const recLen = recFixed ? c.clipBars * TICKS_PER_BAR : 0;
   const playLen = c.playClip && c.clip ? clipDurationTicks(c.clip) : 0;
   const len = recFixed ? recLen : playLen;
   const active = recFixed || c.playClip;
@@ -71,11 +71,11 @@ function updateClipProgress() {
   const pct = len ? Math.max(0, Math.min(100, (t / len) * 100)) : 0;
   if (bar) bar.style.width = (active ? pct : 0) + '%';
   if (read) {
-    if (recFixed) read.textContent = (t / 96).toFixed(2) + ' / ' + c.clipBars.toFixed(2) + ' bars rec';
+    if (recFixed) read.textContent = (t / TICKS_PER_BAR).toFixed(2) + ' / ' + c.clipBars.toFixed(2) + ' bars rec';
     else if (!c.clip) read.textContent = 'clip —';
     else {
-      const bars = (t / 96);
-      const total = (playLen || 96) / 96;
+      const bars = (t / TICKS_PER_BAR);
+      const total = (playLen || TICKS_PER_BAR) / TICKS_PER_BAR;
       read.textContent = (c.playClip ? bars.toFixed(2) : '0.00') + ' / ' + total.toFixed(2) + ' bars';
     }
   }
@@ -84,7 +84,7 @@ function updateClockReadout() {
   const c = state.clock;
   const d = CLOCK_DIVS[c.div] || CLOCK_DIVS[15];
   const steps = longestBand();
-  const q = (steps * d.ticks) / 24;
+  const q = (steps * d.ticks) / TICKS_PER_QUARTER;
   const bars = q / 4;
   const el = document.getElementById('clockReadout');
   if (el) el.textContent = steps + ' steps × ' + d.name + ' = ' + (Number.isInteger(bars) ? bars : bars.toFixed(2)) + ' bars @ ' + c.bpm;
@@ -122,6 +122,10 @@ function bumpBpm(delta) {
   const next = Math.max(20, Math.min(300, (state.clock.bpm || 120) + delta));
   applyBpm(next);
 }
+// Milliseconds between MIDI clock ticks at a tempo (tempo is floored at 20 bpm).
+function tickMsForBpm(bpm) {
+  return 60000 / Math.max(20, bpm) / TICKS_PER_QUARTER;
+}
 function applyBpm(next) {
   next = Math.max(20, Math.min(300, next | 0));
   state.clock.bpm = next;
@@ -132,7 +136,7 @@ function applyBpm(next) {
   if (state.clock.running) {
     const c = state.clock;
     if (c.origin != null) {
-      const tickMs = 60000 / Math.max(20, next) / 24;
+      const tickMs = tickMsForBpm(next);
       c.origin = performance.now() - (c.tick || 0) * tickMs;
     }
     startTimer();
@@ -268,7 +272,7 @@ function clockTick() {
     }
   }
   const led = document.getElementById('beatLed');
-  if (led) led.classList.toggle('on', c.running && (c.tick % 24) < 2);
+  if (led) led.classList.toggle('on', c.running && (c.tick % TICKS_PER_QUARTER) < 2);
   if (c.playClip && c.clip) {
     fireClipAtTick(c.tick);
     const len = clipDurationTicks(c.clip);
@@ -277,12 +281,12 @@ function clockTick() {
   }
   if (c.recording) {
     updateClipProgress();
-    if (c.clipBars > 0 && c.tick >= c.clipBars * 96) {
+    if (c.clipBars > 0 && c.tick >= c.clipBars * TICKS_PER_BAR) {
       punchOut();
       haltPattern();
       clockStopDevice();
       setStatus('Fixed take ended — Halt');
-    } else if (c.tick > 24 * 24 * 64) punchOut();
+    } else if (c.tick > MAX_TAKE_TICKS) punchOut();
   }
   playlistOnTick();
   seqOnTick();
@@ -355,7 +359,7 @@ function startTimer() {
   }
   const loop = (now) => {
     if (!c.running) return;
-    const tickMs = 60000 / Math.max(20, c.bpm) / 24;
+    const tickMs = tickMsForBpm(c.bpm);
     const due = Math.max(0, Math.floor((now - c.origin) / tickMs));
     let guard = 0;
     while (c.tick < due && guard++ < 96) {
@@ -407,7 +411,7 @@ function clockPlay(fromStart, opts) {
     c.f8Sent = 0;
   } else {
     c.halted = false;
-    const tickMs = 60000 / Math.max(20, c.bpm || 120) / 24;
+    const tickMs = tickMsForBpm(c.bpm || 120);
     c.origin = performance.now() - (c.tick || 0) * tickMs;
     c.f8Sent = c.tick || 0;
   }

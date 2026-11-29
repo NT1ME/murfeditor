@@ -92,10 +92,10 @@ function pcToSlot(slot, timestamp) {
   sendPC((slot | 0) - 1, timestamp);
 }
 function formatMusical(ticks) {
-  const bars = Math.floor(ticks / 96);
-  let rem = ticks % 96;
-  const beats = Math.floor(rem / 24);
-  rem %= 24;
+  const bars = Math.floor(ticks / TICKS_PER_BAR);
+  let rem = ticks % TICKS_PER_BAR;
+  const beats = Math.floor(rem / TICKS_PER_QUARTER);
+  rem %= TICKS_PER_QUARTER;
   const six = Math.floor(rem / 6);
   const extra = rem % 6;
   const bits = [];
@@ -122,7 +122,7 @@ function rowCycleInfo(row) {
   const longest = item ? longestFromHex(item.hex) : 16;
   const tps = ticksPerStep();
   const cyc = Math.max(1, longest * tps);
-  const want = Math.max(1, row.bars | 0) * 96;
+  const want = Math.max(1, row.bars | 0) * TICKS_PER_BAR;
   const clean = want % cyc === 0;
   const cycles = want / cyc;
   let flag;
@@ -139,7 +139,7 @@ function chainTotalBars() {
   for (let i = 0; i < p.rowCount; i++) n += Math.max(1, (p.rows[i] && p.rows[i].bars) || 4);
   return n;
 }
-function chainTotalTicks() { return chainTotalBars() * 96; }
+function chainTotalTicks() { return chainTotalBars() * TICKS_PER_BAR; }
 function clipListTotalBars() {
   const p = state.playlist;
   let n = 0;
@@ -147,17 +147,17 @@ function clipListTotalBars() {
   for (let i = 0; i < count; i++) n += Math.max(1, (p.clipRows[i] && p.clipRows[i].bars) || 4);
   return n;
 }
-function clipListTotalTicks() { return clipListTotalBars() * 96; }
+function clipListTotalTicks() { return clipListTotalBars() * TICKS_PER_BAR; }
 function rowAtLocalTick(rows, count, t, barsKey) {
   let acc = 0;
   let idx = Math.max(0, count - 1);
   for (let i = 0; i < count; i++) {
-    const len = Math.max(1, (rows[i] && rows[i][barsKey]) || 4) * 96;
+    const len = Math.max(1, (rows[i] && rows[i][barsKey]) || 4) * TICKS_PER_BAR;
     if (t < acc + len) return { i: i, start: acc, row: rows[i], len: len };
     acc += len;
     idx = i;
   }
-  return { i: idx, start: acc, row: rows[idx], len: 96 };
+  return { i: idx, start: acc, row: rows[idx], len: TICKS_PER_BAR };
 }
 function fillSlotSelect(sel, value) {
   if (!sel) return;
@@ -240,7 +240,7 @@ function clipRowAtTick(t) {
   const p = state.playlist;
   let acc = 0;
   for (let i = 0; i < (p.clipCount || 0); i++) {
-    const len = Math.max(1, (p.clipRows[i] && p.clipRows[i].bars) || 4) * 96;
+    const len = Math.max(1, (p.clipRows[i] && p.clipRows[i].bars) || 4) * TICKS_PER_BAR;
     if (t < acc + len) return { i: i, start: acc, row: p.clipRows[i] };
     acc += len;
   }
@@ -253,10 +253,10 @@ function clipRowAtTick(t) {
 // pass instead of landing on the next pass's tick 0.
 function clipLoopTicks(clip) {
   if (!clip) return 0;
-  if (clip.bars && clip.bars > 0) return clip.bars * 96;
+  if (clip.bars && clip.bars > 0) return clip.bars * TICKS_PER_BAR;
   let maxT = 0;
   (clip.events || []).forEach(ev => { if (ev.t > maxT) maxT = ev.t; });
-  return Math.max(1, Math.ceil((maxT + 1) / 96)) * 96;
+  return Math.max(1, Math.ceil((maxT + 1) / TICKS_PER_BAR)) * TICKS_PER_BAR;
 }
 // A pass cut off by the end of its row (or by Stop) can leave a clip's
 // note-on without its note-off, so those are released explicitly.
@@ -289,13 +289,13 @@ function firePlaylistClips() {
 function clipFlag(row) {
   if (!row || !row.name) return { text: 'empty · ' + ((row && row.bars) || 4) + ' bars', cls: '' };
   const clip = state.clock.clips && state.clock.clips[row.name];
-  const want = Math.max(1, row.bars || 4) * 96;
+  const want = Math.max(1, row.bars || 4) * TICKS_PER_BAR;
   const have = clip ? clipLoopTicks(clip) : 0;
   if (!have) return { text: row.name + ' · ' + row.bars + ' bars', cls: '' };
   const clean = have && want % have === 0;
   const text = clean
     ? (want / have) + ' clean pass' + (want / have === 1 ? '' : 'es')
-    : 'clip ' + (have / 96).toFixed(2) + ' bars in a ' + row.bars + ' bar row';
+    : 'clip ' + (have / TICKS_PER_BAR).toFixed(2) + ' bars in a ' + row.bars + ' bar row';
   return { text: text, cls: clean ? 'clean' : 'cut' };
 }
 function renderPlaylist() {
@@ -419,8 +419,8 @@ function playlistOnTick() {
     const hit = rowAtLocalTick(p.rows, p.rowCount, p.patternTick, 'bars');
     const rowBars = Math.max(1, (hit.row && hit.row.bars) || 4);
     const rowTick = p.patternTick - hit.start;
-    const barInRow = Math.floor(rowTick / 96) + 1;
-    const barInList = Math.floor(p.patternTick / 96) + 1;
+    const barInRow = Math.floor(rowTick / TICKS_PER_BAR) + 1;
+    const barInList = Math.floor(p.patternTick / TICKS_PER_BAR) + 1;
     const now = document.getElementById('plNowRead');
     const read = document.getElementById('chainProgressRead');
     const barEl = document.getElementById('chainProgressBar');
@@ -438,7 +438,7 @@ function playlistOnTick() {
       // the new pattern audibly starting. A timestamp already in the past just sends
       // immediately (Web MIDI spec), and a batch of caught-up ticks stays spaced at
       // its nominal times.
-      const tickMs = 60000 / Math.max(20, state.clock.bpm || 120) / 24;
+      const tickMs = tickMsForBpm(state.clock.bpm || 120);
       const nominalTime = state.clock.origin + hit.start * tickMs;
       const targetTime = nominalTime - (state.clock.pcOffsetMs || 0);
       enterPlaylistRow(hit.i, targetTime);
@@ -449,8 +449,8 @@ function playlistOnTick() {
     const hit = rowAtLocalTick(p.clipRows, p.clipCount, p.clipTick, 'bars');
     const rowBars = Math.max(1, (hit.row && hit.row.bars) || 4);
     const rowTick = p.clipTick - hit.start;
-    const barInRow = Math.floor(rowTick / 96) + 1;
-    const barInList = Math.floor(p.clipTick / 96) + 1;
+    const barInRow = Math.floor(rowTick / TICKS_PER_BAR) + 1;
+    const barInList = Math.floor(p.clipTick / TICKS_PER_BAR) + 1;
     const now = document.getElementById('clNowRead');
     const read = document.getElementById('clipListProgressRead');
     const barEl = document.getElementById('clipListProgressBar');

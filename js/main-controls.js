@@ -2,7 +2,7 @@
 // (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- Main tab controls ----------
-function initMainControls() {
+function initProgramAndChannel() {
   // Program change list
   const pc = document.getElementById('pcPattern');
   pc.innerHTML = '';
@@ -24,7 +24,9 @@ function initMainControls() {
     midiSend([0xB0, 102, state.channel]); // channel 1 as the vehicle
     setStatus('MIDI channel set to ' + state.channel);
   });
+}
 
+function initMainSliders() {
   function bindSliderPair(sl, inp) {
     if (!sl || !inp) return;
     sl.dataset.sent = String(sl.value);
@@ -87,7 +89,9 @@ function initMainControls() {
     fl.appendChild(div);
     bindSliderPair(div.querySelector('.cc-slider'), div.querySelector('.value-input'));
   }
+}
 
+function initMainToggles() {
   // Toggles
   document.querySelectorAll('.toggle').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -103,7 +107,9 @@ function initMainControls() {
       updateClockReadout();
     });
   });
+}
 
+function initMainReset() {
   document.getElementById('btnPatternReset').addEventListener('click', () => {
     sendCC(90, 127);
     state.clock.seqStep = 0;
@@ -111,4 +117,11 @@ function initMainControls() {
     setStatus('Pattern Reset (CC90)');
     updatePlayheads();
   });
+}
+
+function initMainControls() {
+  initProgramAndChannel();
+  initMainSliders();
+  initMainToggles();
+  initMainReset();
 }

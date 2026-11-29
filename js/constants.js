@@ -1,6 +1,12 @@
 // Timing and note constants, with why each number is what it is.
 // (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
+// MIDI clock resolution: 24 ticks per quarter note, so 96 per 4/4 bar.
+const TICKS_PER_QUARTER = 24;
+const TICKS_PER_BAR = 96;
+// A take recorded with no fixed length is cut off after this many ticks (a safety cap).
+const MAX_TAKE_TICKS = 24 * 24 * 64;
+
 // The MuRF's command notes: Step 108 (advance/stop pattern) and 65 (reset pattern clock),
 // each sent as a short note-on / note-off pulse.
 const MURF_NOTE_STEP = 108;

@@ -29,7 +29,7 @@ function setClockSource(src) {
       // Resume the internal timer from wherever the tick count
       // currently sits - no MIDI side effects, this is just a local
       // mode switch, not a Continue.
-      const tickMs = 60000 / Math.max(20, c.bpm || 120) / 24;
+      const tickMs = tickMsForBpm(c.bpm || 120);
       c.origin = performance.now() - (c.tick || 0) * tickMs;
       c.f8Sent = c.tick || 0;
       startTimer();
@@ -66,19 +66,19 @@ function onExternalClockMessage(portId, e) {
     // below re-anchors origin from this tick's real arrival time, so
     // it stays correct even if this estimate is briefly off.
     c.extTickTimes.push(now);
-    if (c.extTickTimes.length > 24) c.extTickTimes.shift();
+    if (c.extTickTimes.length > TICKS_PER_QUARTER) c.extTickTimes.shift();
     if (c.extTickTimes.length >= 2) {
       const span = c.extTickTimes[c.extTickTimes.length - 1] - c.extTickTimes[0];
       const avgTickMs = span / (c.extTickTimes.length - 1);
       if (avgTickMs > 0) {
-        c.bpm = Math.max(20, Math.min(300, Math.round(60000 / (avgTickMs * 24))));
+        c.bpm = Math.max(20, Math.min(300, Math.round(60000 / (avgTickMs * TICKS_PER_QUARTER))));
         const box = document.getElementById('bpmBox');
         if (box && document.activeElement !== box) box.value = c.bpm;
       }
     }
     if (!c.running) return;
     c.tick++;
-    const tickMs = 60000 / Math.max(20, c.bpm || 120) / 24;
+    const tickMs = tickMsForBpm(c.bpm || 120);
     c.origin = now - c.tick * tickMs;
     clockTick();
     // Forward this same tick to the MuRF too, only when explicitly

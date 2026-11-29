@@ -105,7 +105,7 @@ function sendStep108() {
 }
 function ticksPerStep() {
   const d = CLOCK_DIVS[state.clock.div] || CLOCK_DIVS[10];
-  return Math.max(1, d.ticks || 24);
+  return Math.max(1, d.ticks || TICKS_PER_QUARTER);
 }
 function followerCol(band) {
   const len = Math.max(1, state.pattern.bands[band].length || 1);

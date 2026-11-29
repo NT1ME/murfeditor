@@ -442,7 +442,7 @@ function seqOnTick() {
   const stepTicks = seqTicksPerStep();
   const cycleTicks = Math.max(1, Math.round(sq.totalSteps * stepTicks));
   const tick = state.clock.tick % cycleTicks;
-  const tickMs = 60000 / Math.max(20, state.clock.bpm || 120) / 24;
+  const tickMs = tickMsForBpm(state.clock.bpm || 120);
   const now = state.clock.origin + state.clock.tick * tickMs;
 
   if (sq.stepRow.pulses.includes(tick)) {
