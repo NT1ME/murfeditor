@@ -1962,9 +1962,11 @@
       if (!el || !el.id) return false;
       if (el.tagName === 'INPUT' && el.type === 'range' && el.classList.contains('cc-slider')) return true;
       if (el.tagName === 'BUTTON' && !MAP_EXTERNAL_EXCLUDED_IDS.has(el.id)) return true;
+      if (el.id === 'divSelect') return true;
       return false;
     }
     function targetKind(el) {
+      if (el.id === 'divSelect') return 'division';
       if (el.classList.contains('cc-slider')) return 'slider';
       if (el.classList.contains('toggle')) return 'toggle';
       return 'oneshot';
@@ -1987,7 +1989,7 @@
       });
       const intercept = (e) => {
         if (!state.mapExternalMode || suppressMapExternalIntercept) return;
-        const el = e.target && e.target.closest && e.target.closest('.cc-slider, button');
+        const el = e.target && e.target.closest && e.target.closest('.cc-slider, button, #divSelect');
         if (!isMappableTarget(el)) return;
         e.preventDefault();
         e.stopPropagation();
@@ -2160,6 +2162,18 @@
           el.click();
           suppressMapExternalIntercept = false;
         }
+      } else if (m.kind === 'division') {
+        // The value is a CC9-style number: whichever division's range it
+        // falls in (the same ranges the MuRF itself uses) becomes the
+        // current Division, exactly as if picked from the dropdown - screen,
+        // CC9 to the box, and any take being recorded all follow.
+        const i = divisionIndexForCC(value);
+        if (i !== state.clock.div) {
+          state.clock.div = i;
+          const sel = document.getElementById('divSelect');
+          if (sel) sel.value = String(i);
+          applyDivision();
+        }
       } else {
         // Plain action button: fire once per rising edge (press), ignore
         // releases entirely - matches a Twister button in Hold/momentary
@@ -2203,6 +2217,9 @@
         // a real press or turn is what we want to bind to.
         if (msgClass === 'note' && hi !== 0x90) return;
         const target = state.mapExternalTarget;
+        // Division picks its value from a CC number's value, so a note
+        // (whose "value" is just velocity) can't drive it - keep waiting.
+        if (target.kind === 'division' && msgClass === 'note') return;
         const el = document.getElementById(target.id);
         const mapping = {
           key, control: target.id, kind: target.kind, mode: 'absolute', step: 1,
@@ -2462,7 +2479,7 @@
             '</select>' +
             '<input type="number" min="1" max="20" value="' + (m.step || 1) + '" data-step-key="' + key + '" style="width:44px"' + (m.mode !== 'relative' ? ' hidden' : '') + '>';
         } else {
-          modeHtml = '<span class="midi-map-kind">' + (m.kind === 'toggle' ? 'Toggle' : 'Momentary') + '</span>';
+          modeHtml = '<span class="midi-map-kind">' + (m.kind === 'toggle' ? 'Toggle' : m.kind === 'division' ? 'Division (value picks it)' : 'Momentary') + '</span>';
         }
         const row = document.createElement('div');
         row.className = 'midi-map-row';
@@ -4810,6 +4827,16 @@
       { name: 'dotted 64th', cc: 118, ticks: 2 },
       { name: '64th', cc: 124, ticks: 1 }
     ];
+    // Lowest CC9 value of each division's range, in CLOCK_DIVS order, straight
+    // from the MuRF manual (4 bars is 0-6, 3 bars is 7-12, ... 64th is 122-127).
+    // The cc in CLOCK_DIVS is a representative value inside the same range.
+    const DIV_CC_LOWER = [0, 7, 13, 20, 26, 33, 39, 45, 52, 58, 65, 71, 77, 84, 90, 97, 103, 109, 116, 122];
+    function divisionIndexForCC(v) {
+      v = Math.max(0, Math.min(127, v | 0));
+      let i = 0;
+      while (i + 1 < DIV_CC_LOWER.length && v >= DIV_CC_LOWER[i + 1]) i++;
+      return i;
+    }
     const DIV_STRAIGHT = [0, 1, 2, 4, 7, 10, 13, 15, 17, 19];
     const DIV_DOTTED = [3, 5, 8, 11, 14, 16, 18, 6, 9, 12];
     const DIV_BANK_NAMES = ['Straight', 'Dotted/trip', 'Custom'];

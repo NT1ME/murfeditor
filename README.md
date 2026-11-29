@@ -993,6 +993,35 @@ mode.
   Toggle-mode button only fires on the press that turns it on, not the one
   that turns it off.
 
+- The **Division** dropdown can be learned too (click it while Map External
+  is on). The mapping is absolute and takes a CC, not a note: the CC's
+  value picks the division, using the same ranges the MuRF itself uses. The
+  dropdown, the CC9 sent to the box, and any take being recorded all follow,
+  exactly as if you'd picked it by hand. Sending a value that lands in the
+  division that's already current does nothing.
+
+| Division | CC value | Range | Division | CC value | Range |
+|----------|----------|-------|----------|----------|-------|
+| 4 bars | 3 | 0-6 | quarter | 67 | 65-70 |
+| 3 bars | 9 | 7-12 | dotted 8th | 73 | 71-76 |
+| 2 bars | 16 | 13-19 | quarter triplet | 80 | 77-83 |
+| dotted whole | 22 | 20-25 | 8th | 86 | 84-89 |
+| whole | 29 | 26-32 | dotted 16th | 93 | 90-96 |
+| dotted half | 35 | 33-38 | 16th | 99 | 97-102 |
+| whole triplet | 41 | 39-44 | dotted 32nd | 105 | 103-108 |
+| half | 48 | 45-51 | 32nd | 112 | 109-115 |
+| dotted quarter | 54 | 52-57 | dotted 64th | 118 | 116-121 |
+| half triplet | 61 | 58-64 | 64th | 124 | 122-127 |
+
+**Driving Division from Ableton.** Turn on Track for the IAC Driver output
+in Live's MIDI preferences (Sync is already on for the clock), route a MIDI
+track to it on a channel you aren't using for anything else, then in the app
+turn on Map External, click the Division dropdown, and send any CC from that
+track. It learns the port, channel, and CC number you sent. After that,
+every CC with that number on that channel sets the division from its value.
+Keep notes in the Mute, Trigger, and Sustain ranges off that track: Track
+passes them straight through to the bands.
+
 **Input ports** — checking **Track** on a port is the only thing you need
 for mapping to work from it; it also passes that port's Mute/Trigger/
 Sustain notes straight through to the Keyboard/Stack engine automatically,
