@@ -2,17 +2,13 @@
 // (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- Sequencer (Note/CC) ----------
-// Pulses and block starts/lengths are stored as ABSOLUTE MIDI clock
-// ticks (24 ticks/quarter note), not step indices - so changing the
-// division below only changes the grid's display/placement
-// granularity going forward, never retroactively moves anything
-// already placed. 7 base note values x {straight, dotted, triplet} =
-// 21 divisions, plus a 22nd freeform entry using the smallest unit the
-// clock can express: 1 raw tick. A 64th note is 1.5 ticks - not a
-// whole number - so its grid alternates 1/2-tick spacing when rounded
-// to the nearest real tick; that's an inherent property of fitting a
-// 64th-note grid onto a 24-ppqn clock, not a bug, and it's exactly the
-// gap the Free division's 1-tick resolution exists to cover.
+// Pulses and block starts/lengths are stored as ABSOLUTE clock ticks (24 per
+// quarter note), not step indices, so changing the division only changes the
+// grid's granularity from then on; nothing already placed moves.
+// 7 base note values x {straight, dotted, triplet} = 21 divisions, plus a
+// freeform 22nd at 1 raw tick. A 64th is 1.5 ticks, so its grid alternates 1
+// and 2 ticks when rounded; that is inherent to a 24-ppqn clock, and the Free
+// division exists to cover that gap.
 const SEQ_BASE_DIVISIONS = [
   { name: '64th', ticks: 1.5 },
   { name: '32nd', ticks: 3 },

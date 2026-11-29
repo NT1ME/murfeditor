@@ -43,17 +43,11 @@ function describeMidiOut(bytes) {
   return null; // not one of the message types this log tracks
 }
 function logMidiOut(bytes) {
-  // Deliberately no DOM work here unless the Log tab is actually the one
-  // on screen. This runs inline inside midiSend(), on the same main
-  // thread the clock's requestAnimationFrame loop uses to schedule F8
-  // ticks - and that loop already treats a long-enough main-thread stall
-  // as "the clock disappeared" and quietly drops the backlog rather than
-  // bursting it out late (see startTimer()). Building/appending a DOM
-  // row and forcing a scroll-into-view on every single logged message,
-  // during a rapid burst of Program Changes, is exactly the kind of
-  // synchronous work that could cause that stall. Queuing to a plain
-  // array costs nothing comparable, so that's the only thing that runs
-  // unconditionally.
+  // No DOM work unless the Log tab is on screen. This runs inline in midiSend(),
+  // on the same thread as the clock loop, which treats a long main-thread stall as
+  // "the clock disappeared" and drops the backlog (see startTimer()). Building
+  // rows and scrolling during a burst of Program Changes could cause exactly that
+  // stall, so only the cheap array push runs unconditionally.
   const text = describeMidiOut(bytes);
   if (!text) return;
   const entries = midiLog.entries;

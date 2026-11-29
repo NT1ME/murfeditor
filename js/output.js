@@ -70,15 +70,11 @@ function resetLists() {
     const slot = rowDestSlot(0);
     if (slot != null) {
       parkingChain = true;
-      // midiPanic() just scheduled 73 note-offs spaced 2ms apart (~146ms)
-      // via timestamped output.send() calls; Web MIDI transmits by
-      // timestamp, not call order, so an un-timestamped send here could
-      // jump ahead of them. Program Change has to land before Halt, not
-      // after - CC20 only clears on Rate change, Rate CV, or MIDI Start/
-      // Continue, never on Program Change, and sending a PC into an
-      // already-halted MuRF is exactly the sequence that's broken MIDI
-      // outright elsewhere this session. So Halt moves into this same
-      // delayed callback, right after the PC, instead of firing first.
+      // midiPanic() scheduled 73 note-offs 2 ms apart (~146 ms); Web MIDI sends by
+      // timestamp, so an untimestamped send here could jump ahead of them. The PC
+      // must land before Halt: Halt only clears via Rate change, Rate CV or MIDI
+      // Start/Continue, and a PC into a halted MuRF breaks MIDI. So both go in this
+      // one delayed callback, PC first.
       setTimeout(() => { pcToSlot(slot); haltPattern(); }, 160);
     }
   }

@@ -27,15 +27,11 @@ const state = {
     // of running the internal timer at all - see setClockSource().
     source: 'internal',
     extTickTimes: [], extLastTickAt: 0, extStalled: false, extWatchdog: null,
-    // Only meaningful while source==='external': also arm MIDI Clock
-    // Sync (CC89) on the MuRF and forward each incoming tick onward to
-    // it, for a setup where the MuRF's own Animation clock needs to be
-    // genuinely MIDI-synced (Division/CC9 only mean anything as a
-    // clock divider while the MuRF is actually clock-synced) rather
-    // than clocked externally via Tap/Step. Off by default - the
-    // original external-clock-sync behavior (VC follows Push for its
-    // own Sequencer/Playlist timing, MuRF stays untouched) still
-    // applies unless this is explicitly turned on.
+    // Only while source==='external': also arm Clock Sync (CC89) on the MuRF and
+    // forward each incoming tick to it, for when the MuRF's own clock must be
+    // genuinely MIDI-synced (Division/CC9 only divides when synced). Off by
+    // default: the VC follows the external clock for its own Sequencer/Playlist
+    // and leaves the MuRF alone.
     relayToOutput: false
   },
   pattern: {

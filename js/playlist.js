@@ -439,25 +439,13 @@ function playlistOnTick() {
     if (hit.i !== p.rowIndex) {
       p.rowIndex = hit.i;
       p.preloaded = false;
-      // Send this row-advance PC with a precise scheduled timestamp
-      // instead of firing it immediately from inside the tick loop -
-      // the same treatment sendClockAt() already gives clock ticks
-      // (0xF8), which the browser's Web MIDI backend can realize far
-      // more precisely than a bare, untimed send from JS. Without a
-      // timestamp, this PC's actual send moment was at the mercy of
-      // whatever JS-thread jitter was happening when the loop noticed
-      // the row boundary - occasionally enough to land a step early or
-      // late, which is what the sparse "Metronome" pattern testing
-      // surfaced. pcOffsetMs shifts that target time earlier by a real
-      // number of milliseconds (not tick-quantized like the previous
-      // approach), to compensate for the MuRF's own small delay
-      // between receiving a Program Change and audibly starting the
-      // new pattern. A timestamp already in the past (typical, since
-      // we're detecting a boundary that's already due) just sends as
-      // soon as possible per the Web MIDI spec - no different from
-      // before in that case, but a batch of ticks caught up in one
-      // pass now gets spaced at its correct nominal times instead of
-      // bursting out back to back.
+      // Send the row-advance Program Change with a scheduled timestamp (as
+      // sendClockAt does for clock ticks) rather than from inside the tick loop, so
+      // JS jitter can't land it a step early or late. pcOffsetMs moves the target
+      // earlier by real milliseconds to cover the MuRF's own delay between a PC and
+      // the new pattern audibly starting. A timestamp already in the past just sends
+      // immediately (Web MIDI spec), and a batch of caught-up ticks stays spaced at
+      // its nominal times.
       const tickMs = 60000 / Math.max(20, state.clock.bpm || 120) / 24;
       const nominalTime = state.clock.origin + hit.start * tickMs;
       const targetTime = nominalTime - (state.clock.pcOffsetMs || 0);
@@ -565,31 +553,17 @@ function playlistRowsReady() {
   }
   return true;
 }
-// How long Set Chain waits after its opening transport message before
-// sending CC9 (Start, as of the Continue->Start change below). Real-
-// hardware logs showed Set Chain's own Division resend landing 0-1ms
-// after Continue in every tested run, including the one run that held
-// the right division - and in that run, the lock had actually been
-// established earlier by a manual CC9 touch sent over a full second
-// into a separate, already-running playback, not by Set Chain itself.
-// Sent that fast, no real clock tick has gone out yet (the RAF loop
-// hasn't even fired once), so the MuRF has no live MIDI clock to
-// attach a division to - functionally not so different from sending it
-// into a stopped device. This delay gives real ticks time to actually
-// flow before CC9 arrives. 200ms was a first attempt, since confirmed
-// on real hardware across a cold start (no manual pre-play) ending on
-// both Halt and Pause All, and a manually-changed Division carried
-// through Set Chain and Pause All - all held the right division.
+// How long Set Chain waits after its opening transport message before sending
+// CC9 (Division). CC9 only acts as a clock divider once real clock ticks have
+// reached the MuRF; sent sooner it behaves like a send into a stopped device
+// and the division doesn't hold. 200 ms was confirmed on hardware from a cold
+// start, after Halt, and after Pause All.
 const DIVISION_LOCK_DELAY_MS = 200;
-// How long a genuine Halt needs to have been sitting before Set Chain's
-// own Start can reliably clear it. Real-hardware testing found a ~3.6s
-// gap broke MIDI outright, while every gap of 24s or more (five
-// separate runs, up to ~62s) came out clean. 24000 is the shortest gap
-// actually confirmed safe, not a guess - see the reasoning in
-// setChainNow below for the full account. Read through state.clock so
-// it's live-tweakable from the console mid-session (e.g.
-// state.clock.haltSettleMs = 12000) while narrowing this down on real
-// hardware, without needing a redeploy between each trial.
+// How long a Halt must have been in place before Set Chain's own Start can
+// reliably clear it. On hardware a ~3.6 s gap broke MIDI outright; every gap of
+// 24 s or more (five runs, up to ~62 s) was clean, so 24 s is the shortest gap
+// confirmed safe. Read through state.clock.haltSettleMs so it can be changed
+// from the console while testing, without a redeploy.
 const HALT_SETTLE_MS = 24000;
 let setChainBusy = false;
 function setChainNow() {
@@ -599,48 +573,18 @@ function setChainNow() {
   if (p.mode !== 'chain') { setStatus('Turn Chain on first'); return; }
   if (!p.rowCount) { setStatus('Set a row count'); return; }
   if (!playlistRowsReady()) { setStatus('Every row must be Pattern, Rest, EQ Bass, or EQ Mids'); return; }
-  // Unconditional, not gated on state.clock.halted - that flag is just
-  // in-memory JS state, with no way to ask the actual hardware whether
-  // it's really halted, and it doesn't survive a page reload. A reload
-  // right after halting the MuRF manually reproduced exactly this: the
-  // flag came back false, so this guard never fired, and the dump went
-  // straight into a device that was still genuinely halted - full MIDI
-  // breakage, same as every other case this session. Sending Start
-  // when the MuRF *wasn't* actually halted is harmless (just a normal
-  // restart), so there's no reason to gate this on a flag we can't fully
-  // trust - the MuRF has no real "pause" (Halt is CC20/Filter 1 Level
-  // repurposed to freeze the pattern), and the addendum says that only
-  // clears on Rate change, Rate CV, or MIDI Start/Continue - never on
-  // SysEx or Program Change, which is exactly what a dump is about to
-  // send.
+  // Always send Start first, whatever state.clock.halted says: that flag is
+  // in-memory only (lost on reload) and can't know whether the hardware is really
+  // halted, and a dump sent into a halted MuRF breaks MIDI. A Start into a MuRF
+  // that wasn't halted is just a normal restart.
   //
-  // Start, not Continue: real-hardware testing (round of 9 tests) found
-  // that a MuRF which had been genuinely Halted earlier in the same
-  // power-on session - even once, even if the Halt was cleared
-  // afterward by a manual Rate-knob turn - would come out of a
-  // subsequent Set Chain in a half-broken state: the park Program
-  // Change silently ignored (device keeps playing whatever pattern it
-  // already had), no sync/desync LED flicker during the dump burst.
-  // Only a full power cycle reliably cleared it. Continue and Start are
-  // both documented to clear genuine Halt, but Continue is the lighter
-  // of the two - it deliberately resumes from wherever c.tick already
-  // was, where Start resets tick/seqStep to zero. If the MuRF's own
-  // firmware does a more thorough internal reset on Start than on
-  // Continue, that would explain why the audible Halt cleared fine
-  // either way but something governing Program Change acceptance
-  // stayed stuck only after Continue. Set Chain re-zeroes its own tick/
-  // row bookkeeping moments later regardless, so using Start here costs
-  // nothing structurally - this is a real hypothesis to test, not
-  // another timing guess.
+  // Start rather than Continue: a MuRF that had been Halted earlier in the
+  // power-on session could come out of Set Chain half-broken (park PC ignored)
+  // after Continue; Start avoided it. Set Chain re-zeroes its own tick/row
+  // bookkeeping afterwards, so Start costs nothing here.
   //
-  // Even Start wasn't always enough on its own: a follow-up round of
-  // real-hardware tests found the deciding factor was how long the
-  // Halt had been sitting before Set Chain's own Start tried to clear
-  // it. A ~3.6s gap broke MIDI outright; every gap of 24s or longer
-  // (five separate runs, up to ~62s) came out clean - same park
-  // success, same division retention, survived Pause All/Continue
-  // cycles and heavy unrelated CC traffic. HALT_SETTLE_MS below is set
-  // to the shortest gap actually confirmed safe, not a fresh guess.
+  // The Halt must also have been in place for HALT_SETTLE_MS before Start can
+  // reliably clear it (see above), so wait out whatever remains first.
   setChainBusy = true;
   const sinceHalt = state.clock.haltedAt != null ? (performance.now() - state.clock.haltedAt) : Infinity;
   const settleMs = state.clock.haltSettleMs != null ? state.clock.haltSettleMs : HALT_SETTLE_MS;
@@ -697,15 +641,10 @@ function beginSetChainSequence() {
       p.primedSlot = firstSlot;
       p.rowIndex = 0;
       p.patternTick = 0;
-      // Bare Program Change to park on the first row's slot - safe
-      // again now that this whole function guarantees the MuRF is
-      // never halted when it runs (the unconditional Continue above
-      // clears any halt, real or merely suspected, before anything
-      // else happens here). The isolating tests this session traced
-      // every dropout back to Halt specifically - a dump or Program
-      // Change sent while genuinely unhalted, sync or no sync, running
-      // or stopped, has never once caused a problem. Only sending
-      // anything but a transport message *during* Halt does.
+      // A bare Program Change to park on the first row is safe because the opening
+      // Start above guarantees the MuRF isn't halted. Every dropout traced in testing
+      // came from sending anything but transport messages while Halted; a PC or dump
+      // while running has never caused one.
       pcToSlot(firstSlot);
       setFollow(false);
       updateChainChrome();
@@ -751,18 +690,10 @@ function playlistOnPlay(fromStart) {
     p.running = true;
     p.seqHalted = false;
     setFollow(false);
-    // Neither Start nor Continue sends a Program Change here - tried
-    // resending one right after Start/Continue to cover for Set
-    // Chain's park occasionally not sticking, but real-hardware tests
-    // showed it didn't reliably fix that (still failed some starts)
-    // AND correlated with the return of the double-pause/clock-desync
-    // symptom that was completely absent in sessions without it. Not
-    // worth trading a real cost for a fix that doesn't consistently
-    // work. Row 0 is always slot 2 by design; if Set Chain's park
-    // doesn't stick on a given run, the tick-driven row-change logic
-    // in playlistOnTick() still reliably corrects it at the very next
-    // row boundary - a much smaller cost than a chronically unsynced
-    // clock.
+    // No Program Change is resent after Start/Continue. It was tried to cover for
+    // Set Chain's park occasionally not sticking, but it didn't reliably fix it and
+    // brought back the double-pause / clock-desync symptom. If the park doesn't
+    // stick, playlistOnTick corrects it at the next row boundary.
   }
   if (wantClips) p.clipRunning = true;
   firePlaylistClips();
