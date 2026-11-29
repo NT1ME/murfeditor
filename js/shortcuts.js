@@ -132,148 +132,408 @@ const CMD_SHORTCUTS = [
     run: (e) => clickId(e.shiftKey ? 'btnPastePattern' : 'btnPasteBand') },
 ];
 
+// The keyboard handler runs these in order; each returns true when it
+// handled the key (and so stops the chain), false to let the next one look.
+
+// Number keys: assign a digit while mapping, or press the button mapped to it.
+function handleDigitKeys(e) {
+  if (state.mapMode && /^[0-9]$/.test(e.key)) {
+    e.preventDefault();
+    if (state.mapTarget) {
+      const map = loadDigitMap();
+      map[e.key] = state.mapTarget;
+      writeDigitMap(map);
+      applyKbdHints();
+      setStatus('Digit ' + e.key + ' → ' + state.mapTarget);
+      state.mapTarget = null;
+      document.querySelectorAll('button.map-pick').forEach(b => b.classList.remove('map-pick'));
+    }
+    return true;
+  }
+  if (!e.metaKey && !e.ctrlKey && !e.altKey && /^[0-9]$/.test(e.key)) {
+    const tab = activeTab();
+    if (tab === 'stack' || tab === 'keyboard') { /* digits are notes / unused */ }
+    else {
+      const id = loadDigitMap()[e.key];
+      if (id) {
+        e.preventDefault();
+        document.getElementById(id)?.click();
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+// Cmd+Z undo/redo, ` to change page, G to focus the grid.
+function handleUndoPageGridKeys(e) {
+  if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z')) {
+    e.preventDefault();
+    if (e.shiftKey) {
+      flashBtn('btnRedo');
+      redo();
+    } else {
+      flashBtn('btnUndo');
+      undo();
+    }
+    return true;
+  }
+  if (e.key === '`' || e.code === 'Backquote') {
+    e.preventDefault();
+    cycleAppTab(e.shiftKey ? -1 : 1);
+    clearArmed();
+    return true;
+  }
+  if (e.key === 'g' || e.key === 'G') {
+    if (e.metaKey || e.ctrlKey || e.altKey) { /* fall through */ }
+    else {
+      e.preventDefault();
+      const cur = currentFocusEl();
+      if (cur && cur.id && cur.id !== 'patternGrid') state.lastTabId = cur.id;
+      else if (cur && cur.dataset && cur.dataset.band != null) state.lastTabId = 'bandlen-' + cur.dataset.band;
+      else if (cur && cur.dataset && cur.dataset.len) state.lastTabId = 'btnSet' + cur.dataset.len;
+      else if (cur && cur.dataset && cur.dataset.fit) state.lastTabId = 'btnFit' + cur.dataset.fit;
+      commitIfValueBox(cur);
+      focusGrid();
+      return true;
+    }
+  }
+  return false;
+}
+
+// Tab, Shift+Tab, Option+Tab (sections), Ctrl+Tab (pages).
+function handleTabKey(e) {
+  if (e.key === 'Tab') {
+    e.preventDefault();
+    if (e.ctrlKey || e.metaKey) {
+      cycleAppTab(e.shiftKey ? -1 : 1);
+      clearArmed();
+      return true;
+    }
+    if (e.altKey) {
+      const secs = pageSections();
+      if (!secs.length) return;
+      let si = secs.findIndex(s => resolveEls(s).includes(currentFocusEl()));
+      if (si < 0) si = e.shiftKey ? 0 : -1;
+      si = (si + (e.shiftKey ? -1 : 1) + secs.length) % secs.length;
+      focusControl(resolveEls(secs[si])[0]);
+      return true;
+    }
+    const cur = currentFocusEl();
+    const onGrid = !cur || cur === document.body || cur.id === 'patternGrid' || cur.id === 'app';
+    if (onGrid && state.lastTabId) {
+      let resume = document.getElementById(state.lastTabId);
+      if (!resume && String(state.lastTabId).startsWith('bandlen-')) {
+        resume = document.querySelector('#bandMeta input[data-band="' + state.lastTabId.split('-')[1] + '"]');
+      }
+      if (resume) { focusControl(resume); return; }
+    }
+    if (cur && cur.closest && cur.closest('#bandMeta') && cur.dataset.band != null) {
+      const b = parseInt(cur.dataset.band, 10);
+      commitIfValueBox(cur);
+      renderGridCells();
+      const leaving = (!e.shiftKey && b === 7) || (e.shiftKey && b === 0);
+      if (leaving) {
+        const list = flattenFocus();
+        const i = list.indexOf(cur);
+        const next = list[(i < 0 ? 0 : i + (e.shiftKey ? -1 : 1) + list.length) % list.length];
+        focusControl(next);
+        return true;
+      }
+      const nextB = e.shiftKey ? b - 1 : b + 1;
+      const fresh = document.querySelector('#bandMeta input[data-band="' + nextB + '"]');
+      if (fresh) {
+        fresh.focus();
+        fresh.select();
+        state.armedEl = fresh;
+        document.querySelectorAll('.kb-armed').forEach(n => n.classList.remove('kb-armed'));
+        fresh.classList.add('kb-armed');
+      }
+      return true;
+    }
+    const list = flattenFocus();
+    if (!list.length) return;
+    const i = list.indexOf(cur);
+    const next = list[(i < 0 ? 0 : i + (e.shiftKey ? -1 : 1) + list.length) % list.length];
+    focusControl(next);
+    return true;
+  }
+  return false;
+}
+
+// A focused ("armed") dropdown takes the arrows; Enter presses the armed button.
+function handleArmedKeys(e) {
+  if (state.armedEl && state.armedEl.tagName === 'SELECT' &&
+      (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+    e.preventDefault();
+    const sel = state.armedEl;
+    const d = (e.key === 'ArrowUp' || e.key === 'ArrowLeft') ? -1 : 1;
+    const n = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + d));
+    if (n !== sel.selectedIndex) {
+      sel.selectedIndex = n;
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    }
+    return true;
+  }
+  const enterEl = e.target;
+  const importEnter = enterEl && (enterEl.id === 'btnImportSyx' || enterEl.id === 'importSyx' || enterEl.closest?.('#btnImportSyx'));
+  if (importEnter && (e.key === 'Enter' || e.key === 'Return')) {
+    document.getElementById('btnImportSyx')?.classList.add('pressed');
+    setTimeout(() => document.getElementById('btnImportSyx')?.classList.remove('pressed'), 220);
+    return true;
+  }
+  if (state.armedEl && e.key === 'Enter' && state.armedEl.tagName !== 'INPUT') {
+    e.preventDefault();
+    state.armedEl.click();
+    return true;
+  }
+  return false;
+}
+
+// Pattern-editor keys that need no modifier: zoom, step jumps, band lengths,
+// Seq Write. `k` is the lower-cased key.
+function handlePatternKeys(e, k) {
+  if (e.key === '-' || e.key === '_') {
+    if (activeTab() === 'pattern' && !isTextEntry(e.target)) {
+      e.preventDefault();
+      document.getElementById('btnZoomOut')?.click();
+    }
+    return true;
+  }
+  if (e.key === '=' || e.key === '+') {
+    if (activeTab() === 'pattern' && !isTextEntry(e.target)) {
+      e.preventDefault();
+      document.getElementById('btnZoomIn')?.click();
+    }
+    return true;
+  }
+  if (e.key === '[' || e.key === ']') {
+    if (activeTab() === 'pattern' && !isTextEntry(e.target) && !controlInFocus()) {
+      e.preventDefault();
+      state.focusedStep = e.key === '[' ? 1 : 64;
+      state.selectedSteps = [state.focusedStep];
+      state.stepAnchor = state.focusedStep;
+      buildGrid();
+    }
+    return true;
+  }
+  if (e.key === ';' || e.key === ':' || e.key === "'" || e.key === '"') {
+    if (activeTab() === 'pattern' && !isTextEntry(e.target) && !controlInFocus()) {
+      e.preventDefault();
+      const d = (e.key === "'" || e.key === '"') ? 8 : -8;
+      state.focusedStep = Math.max(1, Math.min(64, (state.focusedStep || 1) + d));
+      state.selectedSteps = [state.focusedStep];
+      state.stepAnchor = state.focusedStep;
+      buildGrid();
+    }
+    return true;
+  }
+  if (k === ',' || k === '.' || e.code === 'Comma' || e.code === 'Period') {
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (activeTab() !== 'pattern') return;
+    e.preventDefault();
+    pushUndo();
+    const one = !(state.selectedBands && state.selectedBands.length > 1);
+    const targets = one
+      ? [state.focusedBand ?? state.selectedBands[0] ?? 0]
+      : state.selectedBands;
+    const lensSrc = one ? state.pattern.bands.map(b => b.length) : targets.map(i => state.pattern.bands[i].length);
+    const dest = (k === ',' || e.code === 'Comma') ? Math.min(...lensSrc) : Math.max(...lensSrc);
+    targets.forEach(i => { state.pattern.bands[i].length = dest; });
+    persistSession();
+    maybeAutoSend();
+    renderGridCells();
+    buildBandMeta();
+    setStatus((k === ',' || e.code === 'Comma') ? 'Lengths → shortest (' + dest + ')' : 'Lengths → longest (' + dest + ')');
+    return true;
+  }
+  if (k === 'n' && activeTab() === 'pattern') {
+    document.getElementById('btnSeqWrite')?.click();
+    return true;
+  }
+  if (state.seqWrite && activeTab() === 'pattern') {
+    const stamp = 'qwertyhj';
+    if (stamp.includes(k)) {
+      e.preventDefault();
+      const band = stamp.indexOf(k);
+      const step = state.focusedStep || 1;
+      pushUndo();
+      const b = state.pattern.bands[band];
+      if (b.steps.has(step)) b.steps.delete(step);
+      else {
+        b.steps.add(step);
+        if (step > b.length) b.length = step;
+      }
+      persistSession();
+      renderGridCells();
+      buildBandMeta();
+      setStatus('Seq band ' + (band + 1) + ' @ ' + step);
+      return true;
+    }
+    if (e.code === 'Space') {
+      e.preventDefault();
+      state.focusedStep = Math.min(64, (state.focusedStep || 1) + 1);
+      state.selectedSteps = [state.focusedStep];
+      state.stepAnchor = state.focusedStep;
+      buildGrid();
+      return true;
+    }
+  }
+  return false;
+}
+
+// Single-letter toggles and commands (B, L, M, P, A, I, F, T, N, G, Z, C, X, O...).
+function handlePlainKeys(e, k) {
+  if (k === 'b') document.getElementById('togBypass')?.click();
+  else if (k === 'l') document.getElementById('togLfo')?.click();
+  else if (k === 'm') document.getElementById('togFreq')?.click();
+  else if (k === 's' && e.shiftKey) { e.preventDefault(); document.getElementById('togStaccato')?.click(); }
+  else if (k === 'p') {
+    flashBtn('btnSendPattern');
+    sendCurrentPattern();
+  }
+  else if (k === 'a' && activeTab() !== 'keyboard' && activeTab() !== 'stack') document.getElementById('btnAutoSend')?.click();
+  else if (k === 'i' && activeTab() === 'pattern') document.getElementById('btnInvert')?.click();
+  else if (k === 'f') {
+    if (e.shiftKey) { e.preventDefault(); setFollow(!state.follow); }
+    else if (activeTab() === 'pattern') document.getElementById('btnFlip')?.click();
+  }
+  else if (k === 't') {
+    if (activeTab() === 'clock') document.getElementById('btnTapTempo')?.click();
+  }
+  else if (k === 'n' && (activeTab() === 'keyboard' || activeTab() === 'stack')) {
+    const id = activeTab() === 'stack' ? 'btnStackPriority' : 'btnNotePriority';
+    document.getElementById(id)?.click();
+  }
+  else if (k === 'g') {
+    e.preventDefault();
+    clearArmed();
+    try { document.activeElement?.blur(); } catch (err) { /* nothing focused */ }
+    if (activeTab() === 'pattern') focusGrid();
+    setStatus('Focus released');
+  }
+  else if (k === 'z') {
+    document.getElementById('btnGlobalPatternReset')?.click();
+    flashBtn('btnGlobalPatternReset');
+  }
+  else if (k === 'c') {
+    if (e.shiftKey) {
+      e.preventDefault();
+      toggleClockArm();
+    } else {
+      document.getElementById('btnGlobalClockReset')?.click();
+      flashBtn('btnGlobalClockReset');
+    }
+  }
+  else if (k === 'x') {
+    if (e.shiftKey) haltPattern();
+    else {
+      sendStep108();
+      flashBtn('btnStopPattern');
+    }
+  }
+  else if (k === 'escape' || k === 'u') {
+    collapseSelection();
+    buildGrid();
+  }
+  else if (k === 'o') {
+    e.preventDefault();
+    const steps = state.selectedSteps.length ? state.selectedSteps : [state.focusedStep];
+    pushUndo();
+    let turnOn = false;
+    state.selectedBands.forEach(i => {
+      steps.forEach(s => {
+        if (!state.pattern.bands[i].steps.has(s)) turnOn = true;
+      });
+    });
+    state.selectedBands.forEach(i => {
+      const band = state.pattern.bands[i];
+      steps.forEach(s => {
+        if (s > band.length) band.length = Math.min(64, s);
+        if (turnOn) band.steps.add(s);
+        else band.steps.delete(s);
+      });
+    });
+    persistSession();
+    maybeAutoSend();
+    buildGrid();
+  }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+    if (activeTab() === 'keyboard' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey &&
+        (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      const order = ['triggered', 'sustained', 'mute', 'step'];
+      let i = order.indexOf(state.perfMode);
+      if (i < 0) i = 0;
+      i = e.key === 'ArrowRight' ? (i + 1) % 4 : (i + 3) % 4;
+      setPerfMode(order[i]);
+      return;
+    }
+    if (controlInFocus()) return;
+    e.preventDefault();
+    const cmd = e.metaKey || e.ctrlKey;
+    const shift = e.shiftKey;
+    const alt = e.altKey;
+    const dirV = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+    const dirH = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+    if (typeof state.focusedBand !== 'number') {
+      state.focusedBand = state.selectedBands[state.selectedBands.length - 1] ?? 0;
+    }
+    if (alt && dirH) {
+      pushUndo();
+      const targets = state.selectedBands.length ? state.selectedBands : [state.focusedBand];
+      targets.forEach(i => {
+        const band = state.pattern.bands[i];
+        band.length = Math.max(1, Math.min(64, band.length + dirH));
+      });
+      persistSession();
+      maybeAutoSend();
+    } else if (cmd && dirV) {
+      const src = state.selectedBands.slice();
+      const blocked = dirV > 0 ? Math.max(...src) >= 7 : Math.min(...src) <= 0;
+      if (!blocked) {
+        state.selectedBands = src.map(i => i + dirV);
+        state.focusedBand += dirV;
+        state.bandAnchor += dirV;
+      }
+    } else if (cmd && dirH) {
+      const src = (state.selectedSteps.length ? state.selectedSteps : [state.focusedStep]).slice();
+      const blocked = dirH > 0 ? Math.max(...src) >= 64 : Math.min(...src) <= 1;
+      if (!blocked) {
+        state.selectedSteps = src.map(s => s + dirH);
+        state.focusedStep += dirH;
+        state.stepAnchor += dirH;
+      }
+    } else if (shift && dirV) {
+      state.focusedBand = Math.max(0, Math.min(7, state.focusedBand + dirV));
+      state.selectedBands = spanRange(state.bandAnchor, state.focusedBand);
+    } else if (shift && dirH) {
+      state.focusedStep = Math.max(1, Math.min(64, state.focusedStep + dirH));
+      state.selectedSteps = spanRange(state.stepAnchor, state.focusedStep);
+    } else if (dirV) {
+      state.focusedBand = Math.max(0, Math.min(7, state.focusedBand + dirV));
+      state.selectedBands = [state.focusedBand];
+      state.bandAnchor = state.focusedBand;
+    } else if (dirH) {
+      state.focusedStep = Math.max(1, Math.min(64, state.focusedStep + dirH));
+      state.selectedSteps = [state.focusedStep];
+      state.stepAnchor = state.focusedStep;
+    }
+    buildGrid();
+  }
+}
+
 function initShortcuts() {
   document.addEventListener('keydown', (e) => {
     for (const sc of GLOBAL_SHORTCUTS) {
       if (sc.when(e)) { e.preventDefault(); sc.run(e); return; }
     }
     if (isTextEntry(e.target) && e.key !== 'Tab' && !(e.metaKey || e.ctrlKey)) return;
-    if (state.mapMode && /^[0-9]$/.test(e.key)) {
-      e.preventDefault();
-      if (state.mapTarget) {
-        const map = loadDigitMap();
-        map[e.key] = state.mapTarget;
-        writeDigitMap(map);
-        applyKbdHints();
-        setStatus('Digit ' + e.key + ' → ' + state.mapTarget);
-        state.mapTarget = null;
-        document.querySelectorAll('button.map-pick').forEach(b => b.classList.remove('map-pick'));
-      }
-      return;
-    }
-    if (!e.metaKey && !e.ctrlKey && !e.altKey && /^[0-9]$/.test(e.key)) {
-      const tab = activeTab();
-      if (tab === 'stack' || tab === 'keyboard') { /* digits are notes / unused */ }
-      else {
-        const id = loadDigitMap()[e.key];
-        if (id) {
-          e.preventDefault();
-          document.getElementById(id)?.click();
-          return;
-        }
-      }
-    }
-    if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z')) {
-      e.preventDefault();
-      if (e.shiftKey) {
-        flashBtn('btnRedo');
-        redo();
-      } else {
-        flashBtn('btnUndo');
-        undo();
-      }
-      return;
-    }
-    if (e.key === '`' || e.code === 'Backquote') {
-      e.preventDefault();
-      cycleAppTab(e.shiftKey ? -1 : 1);
-      clearArmed();
-      return;
-    }
-    if (e.key === 'g' || e.key === 'G') {
-      if (e.metaKey || e.ctrlKey || e.altKey) { /* fall through */ }
-      else {
-        e.preventDefault();
-        const cur = currentFocusEl();
-        if (cur && cur.id && cur.id !== 'patternGrid') state.lastTabId = cur.id;
-        else if (cur && cur.dataset && cur.dataset.band != null) state.lastTabId = 'bandlen-' + cur.dataset.band;
-        else if (cur && cur.dataset && cur.dataset.len) state.lastTabId = 'btnSet' + cur.dataset.len;
-        else if (cur && cur.dataset && cur.dataset.fit) state.lastTabId = 'btnFit' + cur.dataset.fit;
-        commitIfValueBox(cur);
-        focusGrid();
-        return;
-      }
-    }
-    if (e.key === 'Tab') {
-      e.preventDefault();
-      if (e.ctrlKey || e.metaKey) {
-        cycleAppTab(e.shiftKey ? -1 : 1);
-        clearArmed();
-        return;
-      }
-      if (e.altKey) {
-        const secs = pageSections();
-        if (!secs.length) return;
-        let si = secs.findIndex(s => resolveEls(s).includes(currentFocusEl()));
-        if (si < 0) si = e.shiftKey ? 0 : -1;
-        si = (si + (e.shiftKey ? -1 : 1) + secs.length) % secs.length;
-        focusControl(resolveEls(secs[si])[0]);
-        return;
-      }
-      const cur = currentFocusEl();
-      const onGrid = !cur || cur === document.body || cur.id === 'patternGrid' || cur.id === 'app';
-      if (onGrid && state.lastTabId) {
-        let resume = document.getElementById(state.lastTabId);
-        if (!resume && String(state.lastTabId).startsWith('bandlen-')) {
-          resume = document.querySelector('#bandMeta input[data-band="' + state.lastTabId.split('-')[1] + '"]');
-        }
-        if (resume) { focusControl(resume); return; }
-      }
-      if (cur && cur.closest && cur.closest('#bandMeta') && cur.dataset.band != null) {
-        const b = parseInt(cur.dataset.band, 10);
-        commitIfValueBox(cur);
-        renderGridCells();
-        const leaving = (!e.shiftKey && b === 7) || (e.shiftKey && b === 0);
-        if (leaving) {
-          const list = flattenFocus();
-          const i = list.indexOf(cur);
-          const next = list[(i < 0 ? 0 : i + (e.shiftKey ? -1 : 1) + list.length) % list.length];
-          focusControl(next);
-          return;
-        }
-        const nextB = e.shiftKey ? b - 1 : b + 1;
-        const fresh = document.querySelector('#bandMeta input[data-band="' + nextB + '"]');
-        if (fresh) {
-          fresh.focus();
-          fresh.select();
-          state.armedEl = fresh;
-          document.querySelectorAll('.kb-armed').forEach(n => n.classList.remove('kb-armed'));
-          fresh.classList.add('kb-armed');
-        }
-        return;
-      }
-      const list = flattenFocus();
-      if (!list.length) return;
-      const i = list.indexOf(cur);
-      const next = list[(i < 0 ? 0 : i + (e.shiftKey ? -1 : 1) + list.length) % list.length];
-      focusControl(next);
-      return;
-    }
-    if (state.armedEl && state.armedEl.tagName === 'SELECT' &&
-        (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-      e.preventDefault();
-      const sel = state.armedEl;
-      const d = (e.key === 'ArrowUp' || e.key === 'ArrowLeft') ? -1 : 1;
-      const n = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + d));
-      if (n !== sel.selectedIndex) {
-        sel.selectedIndex = n;
-        sel.dispatchEvent(new Event('change', { bubbles: true }));
-      }
-      return;
-    }
-    const enterEl = e.target;
-    const importEnter = enterEl && (enterEl.id === 'btnImportSyx' || enterEl.id === 'importSyx' || enterEl.closest?.('#btnImportSyx'));
-    if (importEnter && (e.key === 'Enter' || e.key === 'Return')) {
-      document.getElementById('btnImportSyx')?.classList.add('pressed');
-      setTimeout(() => document.getElementById('btnImportSyx')?.classList.remove('pressed'), 220);
-      return;
-    }
-    if (state.armedEl && e.key === 'Enter' && state.armedEl.tagName !== 'INPUT') {
-      e.preventDefault();
-      state.armedEl.click();
-      return;
-    }
-
+    if (handleDigitKeys(e)) return;
+    if (handleUndoPageGridKeys(e)) return;
+    if (handleTabKey(e)) return;
+    if (handleArmedKeys(e)) return;
     const tag = (e.target && e.target.tagName) || '';
     const ttype = (e.target && e.target.type) || '';
     const textField = tag === 'TEXTAREA' || (tag === 'INPUT' && (ttype === 'text' || ttype === 'search' || e.target.id === 'nameModalInput'));
@@ -286,229 +546,7 @@ function initShortcuts() {
       const sc = CMD_SHORTCUTS.find((c) => c.when(e, k));
       if (sc) { e.preventDefault(); sc.run(e); return; }
     }
-    if (e.key === '-' || e.key === '_') {
-      if (activeTab() === 'pattern' && !isTextEntry(e.target)) {
-        e.preventDefault();
-        document.getElementById('btnZoomOut')?.click();
-      }
-      return;
-    }
-    if (e.key === '=' || e.key === '+') {
-      if (activeTab() === 'pattern' && !isTextEntry(e.target)) {
-        e.preventDefault();
-        document.getElementById('btnZoomIn')?.click();
-      }
-      return;
-    }
-    if (e.key === '[' || e.key === ']') {
-      if (activeTab() === 'pattern' && !isTextEntry(e.target) && !controlInFocus()) {
-        e.preventDefault();
-        state.focusedStep = e.key === '[' ? 1 : 64;
-        state.selectedSteps = [state.focusedStep];
-        state.stepAnchor = state.focusedStep;
-        buildGrid();
-      }
-      return;
-    }
-    if (e.key === ';' || e.key === ':' || e.key === "'" || e.key === '"') {
-      if (activeTab() === 'pattern' && !isTextEntry(e.target) && !controlInFocus()) {
-        e.preventDefault();
-        const d = (e.key === "'" || e.key === '"') ? 8 : -8;
-        state.focusedStep = Math.max(1, Math.min(64, (state.focusedStep || 1) + d));
-        state.selectedSteps = [state.focusedStep];
-        state.stepAnchor = state.focusedStep;
-        buildGrid();
-      }
-      return;
-    }
-    if (k === ',' || k === '.' || e.code === 'Comma' || e.code === 'Period') {
-      const tag = (e.target && e.target.tagName) || '';
-      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      if (activeTab() !== 'pattern') return;
-      e.preventDefault();
-      pushUndo();
-      const one = !(state.selectedBands && state.selectedBands.length > 1);
-      const targets = one
-        ? [state.focusedBand ?? state.selectedBands[0] ?? 0]
-        : state.selectedBands;
-      const lensSrc = one ? state.pattern.bands.map(b => b.length) : targets.map(i => state.pattern.bands[i].length);
-      const dest = (k === ',' || e.code === 'Comma') ? Math.min(...lensSrc) : Math.max(...lensSrc);
-      targets.forEach(i => { state.pattern.bands[i].length = dest; });
-      persistSession();
-      maybeAutoSend();
-      renderGridCells();
-      buildBandMeta();
-      setStatus((k === ',' || e.code === 'Comma') ? 'Lengths → shortest (' + dest + ')' : 'Lengths → longest (' + dest + ')');
-      return;
-    }
-    if (k === 'n' && activeTab() === 'pattern') {
-      document.getElementById('btnSeqWrite')?.click();
-      return;
-    }
-    if (state.seqWrite && activeTab() === 'pattern') {
-      const stamp = 'qwertyhj';
-      if (stamp.includes(k)) {
-        e.preventDefault();
-        const band = stamp.indexOf(k);
-        const step = state.focusedStep || 1;
-        pushUndo();
-        const b = state.pattern.bands[band];
-        if (b.steps.has(step)) b.steps.delete(step);
-        else {
-          b.steps.add(step);
-          if (step > b.length) b.length = step;
-        }
-        persistSession();
-        renderGridCells();
-        buildBandMeta();
-        setStatus('Seq band ' + (band + 1) + ' @ ' + step);
-        return;
-      }
-      if (e.code === 'Space') {
-        e.preventDefault();
-        state.focusedStep = Math.min(64, (state.focusedStep || 1) + 1);
-        state.selectedSteps = [state.focusedStep];
-        state.stepAnchor = state.focusedStep;
-        buildGrid();
-        return;
-      }
-    }
-    if (k === 'b') document.getElementById('togBypass')?.click();
-    else if (k === 'l') document.getElementById('togLfo')?.click();
-    else if (k === 'm') document.getElementById('togFreq')?.click();
-    else if (k === 's' && e.shiftKey) { e.preventDefault(); document.getElementById('togStaccato')?.click(); }
-    else if (k === 'p') {
-      flashBtn('btnSendPattern');
-      sendCurrentPattern();
-    }
-    else if (k === 'a' && activeTab() !== 'keyboard' && activeTab() !== 'stack') document.getElementById('btnAutoSend')?.click();
-    else if (k === 'i' && activeTab() === 'pattern') document.getElementById('btnInvert')?.click();
-    else if (k === 'f') {
-      if (e.shiftKey) { e.preventDefault(); setFollow(!state.follow); }
-      else if (activeTab() === 'pattern') document.getElementById('btnFlip')?.click();
-    }
-    else if (k === 't') {
-      if (activeTab() === 'clock') document.getElementById('btnTapTempo')?.click();
-    }
-    else if (k === 'n' && (activeTab() === 'keyboard' || activeTab() === 'stack')) {
-      const id = activeTab() === 'stack' ? 'btnStackPriority' : 'btnNotePriority';
-      document.getElementById(id)?.click();
-    }
-    else if (k === 'g') {
-      e.preventDefault();
-      clearArmed();
-      try { document.activeElement?.blur(); } catch (err) { /* nothing focused */ }
-      if (activeTab() === 'pattern') focusGrid();
-      setStatus('Focus released');
-    }
-    else if (k === 'z') {
-      document.getElementById('btnGlobalPatternReset')?.click();
-      flashBtn('btnGlobalPatternReset');
-    }
-    else if (k === 'c') {
-      if (e.shiftKey) {
-        e.preventDefault();
-        toggleClockArm();
-      } else {
-        document.getElementById('btnGlobalClockReset')?.click();
-        flashBtn('btnGlobalClockReset');
-      }
-    }
-    else if (k === 'x') {
-      if (e.shiftKey) haltPattern();
-      else {
-        sendStep108();
-        flashBtn('btnStopPattern');
-      }
-    }
-    else if (k === 'escape' || k === 'u') {
-      collapseSelection();
-      buildGrid();
-    }
-    else if (k === 'o') {
-      e.preventDefault();
-      const steps = state.selectedSteps.length ? state.selectedSteps : [state.focusedStep];
-      pushUndo();
-      let turnOn = false;
-      state.selectedBands.forEach(i => {
-        steps.forEach(s => {
-          if (!state.pattern.bands[i].steps.has(s)) turnOn = true;
-        });
-      });
-      state.selectedBands.forEach(i => {
-        const band = state.pattern.bands[i];
-        steps.forEach(s => {
-          if (s > band.length) band.length = Math.min(64, s);
-          if (turnOn) band.steps.add(s);
-          else band.steps.delete(s);
-        });
-      });
-      persistSession();
-      maybeAutoSend();
-      buildGrid();
-    }
-    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
-      if (activeTab() === 'keyboard' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey &&
-          (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
-        e.preventDefault();
-        const order = ['triggered', 'sustained', 'mute', 'step'];
-        let i = order.indexOf(state.perfMode);
-        if (i < 0) i = 0;
-        i = e.key === 'ArrowRight' ? (i + 1) % 4 : (i + 3) % 4;
-        setPerfMode(order[i]);
-        return;
-      }
-      if (controlInFocus()) return;
-      e.preventDefault();
-      const cmd = e.metaKey || e.ctrlKey;
-      const shift = e.shiftKey;
-      const alt = e.altKey;
-      const dirV = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
-      const dirH = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
-      if (typeof state.focusedBand !== 'number') {
-        state.focusedBand = state.selectedBands[state.selectedBands.length - 1] ?? 0;
-      }
-      if (alt && dirH) {
-        pushUndo();
-        const targets = state.selectedBands.length ? state.selectedBands : [state.focusedBand];
-        targets.forEach(i => {
-          const band = state.pattern.bands[i];
-          band.length = Math.max(1, Math.min(64, band.length + dirH));
-        });
-        persistSession();
-        maybeAutoSend();
-      } else if (cmd && dirV) {
-        const src = state.selectedBands.slice();
-        const blocked = dirV > 0 ? Math.max(...src) >= 7 : Math.min(...src) <= 0;
-        if (!blocked) {
-          state.selectedBands = src.map(i => i + dirV);
-          state.focusedBand += dirV;
-          state.bandAnchor += dirV;
-        }
-      } else if (cmd && dirH) {
-        const src = (state.selectedSteps.length ? state.selectedSteps : [state.focusedStep]).slice();
-        const blocked = dirH > 0 ? Math.max(...src) >= 64 : Math.min(...src) <= 1;
-        if (!blocked) {
-          state.selectedSteps = src.map(s => s + dirH);
-          state.focusedStep += dirH;
-          state.stepAnchor += dirH;
-        }
-      } else if (shift && dirV) {
-        state.focusedBand = Math.max(0, Math.min(7, state.focusedBand + dirV));
-        state.selectedBands = spanRange(state.bandAnchor, state.focusedBand);
-      } else if (shift && dirH) {
-        state.focusedStep = Math.max(1, Math.min(64, state.focusedStep + dirH));
-        state.selectedSteps = spanRange(state.stepAnchor, state.focusedStep);
-      } else if (dirV) {
-        state.focusedBand = Math.max(0, Math.min(7, state.focusedBand + dirV));
-        state.selectedBands = [state.focusedBand];
-        state.bandAnchor = state.focusedBand;
-      } else if (dirH) {
-        state.focusedStep = Math.max(1, Math.min(64, state.focusedStep + dirH));
-        state.selectedSteps = [state.focusedStep];
-        state.stepAnchor = state.focusedStep;
-      }
-      buildGrid();
-    }
+    if (handlePatternKeys(e, k)) return;
+    handlePlainKeys(e, k);
   });
 }
