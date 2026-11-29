@@ -1181,3 +1181,11 @@ instead if you want to keep it), and a true mute-all Playlist row type
 (the EQ row types still pass audio through). Several of these are on the
 roadmap — see `ROADMAP.md` in this repository for what's currently
 planned.
+
+## Developing
+
+The app is a static page: open `index.html` through any local web server, or
+use the GitHub Pages deploy. For how the code is laid out and where to start
+for a given change see `ARCHITECTURE.md`. `npm install` once, then
+`npm run check` runs the linter and the headless tests (`tests/`). Planned
+tidy-ups are in `CLEANUP.md`.
