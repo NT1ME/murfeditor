@@ -143,8 +143,8 @@ the MuRF at a different pattern.
   instead.
 - **Map** — put the app into mapping mode, then click any button and press
   a digit key 1 through 0 to bind that digit to that button going forward.
-- **?** — hold this down to show on-screen captions naming every visible
-  shortcut.
+- **?** — press it to show on-screen captions naming every visible
+  shortcut, and press it again to hide them.
 
 ---
 
@@ -154,7 +154,6 @@ the MuRF at a different pattern.
 |-----|----------------|
 | Backtick | Move to the next page (Main → Pattern → Keyboard → Stack → Clips → Playlist → Sequencer → Log → MIDI → back to Main) |
 | Shift+Backtick | Move to the previous page in that same order |
-| Cmd+Tab / Cmd+Shift+Tab | Same next/previous page cycle as Backtick, as an alternate binding |
 | Tab | Move focus to the next control on the current page |
 | Shift+Tab | Move focus to the previous control |
 | Option+Tab | Jump focus to the next labeled section on the page |
@@ -433,7 +432,9 @@ tracking the app's own tick counter the same way the rest of the clock
 display does (so it's reading the app's best guess, not a live readout from
 the hardware — see the note at the top of this manual). Turning Follow off
 returns the grid to showing your caret and selection as normal, picking up
-editing right where you left off.
+editing right where you left off. While Follow is on, mouse clicks on cells
+are ignored, but the keyboard still edits at the hidden caret (O toggles
+steps, the arrows still move), so turn Follow off before editing.
 
 ### Whole-pattern vs. selection-scoped operations
 
@@ -504,9 +505,8 @@ Step.
 
 The Triggered, Sustain, and Mute keys all use the same computer-key row —
 **A S D F G H J K** — for bands 1 through 8, and each key's cap shows both
-the MIDI note name and the letter underneath it. Step mode has no letter
-keys of its own; the header's X (Note 108) button is what triggers a Step
-in that mode.
+the MIDI note name and the letter underneath it. In Step mode the **A** key
+fires the Step (Note 108); **X** does the same from anywhere.
 
 **One thing worth knowing about the note layout: the key-to-band mapping
 runs in reverse of the note order.** The lowest note in each mode's range
@@ -1028,8 +1028,8 @@ described throughout this manual stay active alongside your custom digit
 bindings — Stack's 1–8 keys remain the Mute row's notes regardless, they
 are not available as Map targets.
 
-Hold ? (Shift+/) at any time to see on-screen captions for every visible
-shortcut on the current page.
+Press ? (Shift+/) at any time to see on-screen captions for every visible
+shortcut on the current page, and press it again to hide them.
 
 ---
 
