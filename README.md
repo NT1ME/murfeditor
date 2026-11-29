@@ -60,6 +60,11 @@ library, saved rows, saved clips, the digit map, clock/division settings,
 the entire Playlist, and your external MIDI-controller mappings and port
 roles — as one JSON file. Open Project (Cmd+Shift+O) loads one back in.
 
+**Send state** — sends the Main page's values to the box, then the current
+slot's Program Change, then the pattern, spaced out rather than all at once
+(see Send panel in the Main section for what's skipped and why). It refuses
+to run while the MuRF is Halted or a Set Chain is in progress.
+
 **A caveat worth knowing:** loading a project does re-transmit most of the
 Main tab's panel controls live over MIDI if a port is currently selected —
 despite the status message you'll see saying "nothing sent." It deliberately
@@ -377,6 +382,27 @@ changed — so just tabbing through the Filter Levels or Rate controls
 without editing anything will not trigger a Halt or steal the clock by
 accident. Similarly, tabbing away from the Envelope box without changing it
 will not write a value into Envelope Scale.
+
+**Send panel**
+
+The button next to Pattern Reset sends every value on this page to the box
+in one go, one message every 25 ms (about a quarter of a second in all):
+Envelope, Drive, LFO Sweep, Output, Mix, Env Scale, Staccato, LFO on/off,
+Freq Bass/Mids, and Bypass. It never fires on its own. Loading a pattern
+from the library puts the slider and toggle positions saved with it back
+on screen but sends nothing, so use Send panel when you want the box to
+match, and skip it when you want the box to keep its own settings.
+
+It leaves out the filter levels (each one also halts the pattern), Rate
+(it's the clock division while the MuRF is synced), and Clock Sync (the
+clock controls own that one, and the toggle can show "on" when nothing is
+actually arming it). It won't run while the MuRF is Halted, while a Set
+Chain or dump is going out, or if a dump is still physically transmitting
+(it waits that out first).
+
+The app can't read the box, so the screen and the MuRF can disagree after a
+load until you send. And once the box has been sent a value, that value
+overrides the matching front-panel knob until you physically move the knob.
 
 **Filter levels**
 

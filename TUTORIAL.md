@@ -209,7 +209,10 @@ Save this one as **Drift**: **Cmd+S**, type the name, Enter.
   filters by name or slot. **Cmd+O** loads the selected one onto the grid
   *without sending it*. Set **Send as slot** first to aim it at a different
   slot. Saving a pattern also remembers where your Main-tab sliders were, and
-  loading puts them back on screen (nothing is sent).
+  loading puts them back on screen (nothing is sent). To put them on the box,
+  go to the Main page and press **Send panel**. It sends the values one at a
+  time, a quarter of a second in all. Skip it and the box keeps its own
+  settings.
 - **Files:** Export Current .syx, Export Library Item, Import .syx.
 
 ---

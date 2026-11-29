@@ -907,7 +907,7 @@
           <span class="tlabel">Project</span>
           <button type="button" id="btnSaveProject" data-kbd="⌘⇧S">Save project</button>
           <button type="button" id="btnOpenProject" data-kbd="⌘⇧O">Open project</button>
-          <button type="button" id="btnSendState" title="Send Main + pattern. Skips filter levels. Rate only if clock is not armed.">Send state</button>
+          <button type="button" id="btnSendState" title="Send the Main values, then the slot's Program Change, then the pattern - spaced out. Skips filter levels, Rate, and Clock Sync.">Send state</button>
           <input type="file" id="projectFile" accept=".json,application/json" hidden>
         </div>
         <div id="clockCluster" class="tgroup">
@@ -1055,6 +1055,8 @@
             </div>
             <div style="margin-top:12px">
               <button id="btnPatternReset">Pattern Reset (CC90)</button>
+              <button id="btnSendPanel" title="Send every Main value on this page to the box, spaced out. Skips filter levels, Rate, and Clock Sync.">Send panel</button>
+              <span class="hint">Sends all the values on this page, spaced out. Skips filters, Rate, Clock Sync.</span>
             </div>
           </div>
         </div>
@@ -4240,6 +4242,38 @@
       });
     }
 
+    // The Main-page values worth sending as a set, in send order (Envelope
+    // before Env Scale so the explicit scale is the one that sticks). Not
+    // sent, on purpose: the filter levels CC20-27 (each also halts the
+    // pattern), Rate CC9 (it's the clock division while synced), and Clock
+    // Sync CC89 (owned by the clock controls - its toggle can show "on"
+    // while the app isn't arming or relaying anything, and sending it from
+    // here would arm the MuRF's clock sync behind the app's back).
+    const PANEL_SEND_CCS = [1, 2, 3, 7, 8, 70, 68, 85, 86, 87];
+    // ~16ms is what a dragged slider already sends at; 25ms stays clear of that.
+    const PANEL_SEND_GAP_MS = 25;
+    let panelSendBusy = false;
+    // Returns false if it refused to send, else how many values it queued.
+    // afterFn(release) runs once the last value has gone out and must call
+    // release() when whatever it chains on is done too; with no afterFn it
+    // releases itself.
+    function sendPanelStaggered(afterFn) {
+      if (!state.output) { setStatus('Pick a MIDI port first'); return false; }
+      if (panelSendBusy) { setStatus('Panel send already in progress'); return false; }
+      if (state.clock.halted) { setStatus('MuRF is halted - start the clock first'); return false; }
+      if (setChainBusy || dumpQueueBusy) { setStatus('Dumps or Set Chain still going - wait'); return false; }
+      const panel = snapshotPanel();
+      const list = PANEL_SEND_CCS.filter(cc => panel[cc] != null);
+      // Timestamped, so the spacing doesn't depend on browser timer jitter,
+      // and held back if a SysEx dump is still physically going out.
+      const t0 = Math.max(performance.now(), state.clock.sysexBusyUntil || 0) + PANEL_SEND_GAP_MS;
+      list.forEach((cc, i) => sendCC(cc, panel[cc] | 0, t0 + i * PANEL_SEND_GAP_MS));
+      panelSendBusy = true;
+      const release = () => { panelSendBusy = false; };
+      const wait = Math.max(0, t0 + list.length * PANEL_SEND_GAP_MS - performance.now());
+      setTimeout(() => { if (afterFn) afterFn(release); else release(); }, wait);
+      return list.length;
+    }
     function applyPanelMidi(panel) {
       if (!panel || !state.output) return;
       const skip = new Set(['20','21','22','23','24','25','26','27','9','channel']);
@@ -4476,7 +4510,8 @@
           { box: document.querySelector('#view-main .panel'), els: ['pcPattern', 'togFreq', 'togLfo', 'togBypass', 'togStaccato', 'togClockSync'] },
           { box: document.getElementById('panelMainControls'), els: () => [
             ...document.querySelectorAll('#panelMainControls .cc-slider, #panelMainControls .value-input'),
-            document.getElementById('btnPatternReset')
+            document.getElementById('btnPatternReset'),
+            document.getElementById('btnSendPanel')
           ].filter(Boolean) },
           { box: document.getElementById('panelFilters'), els: () => [...document.querySelectorAll('#panelFilters .cc-slider, #panelFilters .value-input')] }
         ];
@@ -5427,21 +5462,30 @@
         setStatus(errs.length ? ('Project loaded with errors: ' + errs.join(', ')) : 'Project loaded — Clock off, nothing sent');
       }
       function sendAppState() {
-        if (!state.output) { setStatus('Pick a MIDI port first'); return; }
-        const panel = snapshotPanel();
-        const skip = new Set(['20','21','22','23','24','25','26','27','9','channel']);
-        Object.keys(panel).forEach(k => {
-          if (skip.has(k)) return;
-          const n = parseInt(k, 10);
-          if (isNaN(n)) return;
-          sendCC(n, panel[k] | 0);
+        // Main values first (spaced out), then the slot's Program Change,
+        // then the pattern dump a beat later - never all in one instant.
+        const n = sendPanelStaggered(release => {
+          sendPC((state.pattern.slot | 0) - 1);
+          setTimeout(() => {
+            sendCurrentPattern();
+            release();
+            setStatus('State sent - Main + pattern. Filter levels, Rate and Clock Sync skipped');
+          }, DUMP_GAP_MS);
         });
-        sendPC((state.pattern.slot | 0) - 1);
-        sendCurrentPattern();
+        if (n === false) return;
         flashBtn('btnSendState');
-        setStatus('State sent — Main + pattern. Filter levels and Rate skipped');
+        setStatus('Sending state...');
       }
       document.getElementById('btnSendState')?.addEventListener('click', sendAppState);
+      document.getElementById('btnSendPanel')?.addEventListener('click', () => {
+        const n = sendPanelStaggered(release => {
+          release();
+          setStatus('Panel sent - Main values only. Filter levels, Rate and Clock Sync skipped');
+        });
+        if (n === false) return;
+        flashBtn('btnSendPanel');
+        setStatus('Sending ' + n + ' Main values...');
+      });
       document.getElementById('btnSaveProject')?.addEventListener('click', () => {
         const blob = new Blob([JSON.stringify(collectProject(), null, 2)], { type: 'application/json' });
         const a = document.createElement('a');
