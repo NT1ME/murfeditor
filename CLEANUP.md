@@ -36,6 +36,9 @@ See `ARCHITECTURE.md` for how the code is laid out today.
 - No empty `catch` blocks left; each remaining one says why.
 - Named constants in `constants.js`; the repeated note-pulse code is one `pulseNote`.
 - Long history-style comments rewritten as short "why" notes (the biggest ones; trim the rest as you touch each file).
+- README split: a short front page plus seven focused manuals in `docs/`; links checked.
+- Build stamp in the status bar (`npm run stamp` before shipping); project files carry a
+  version and say so when opened by an older app.
 - `ARCHITECTURE.md`: file map, tick and send flow, MuRF quirks, "where to start".
 
 ## Next, in priority order
@@ -48,7 +51,7 @@ plus keyboard-driven editing tests (`tests/pattern-editing.test.js`). Still a
 shortcuts, which depend on shared locals (`k`, `tag`, `textField`) and on tab
 context. There are also 12 `keydown` listeners across the files. Next: add
 tests for the single-key shortcuts and the Tab/arrow focus handling, convert
-them to the same `{ when, run, help }` shape, then generate the README
+them to the same `{ when, run, help }` shape, then generate the manual
 shortcut tables and the `?` overlay from the `help` strings. They have drifted
 before (Cmd+Tab, `?` hold vs toggle, Step-mode key). Don't restructure
 without the tests.
@@ -114,9 +117,6 @@ commit so it doesn't bury real diffs.
   land / is my browser cached" is answerable at a glance.
 - **Persist the Sequencer grid.** It isn't saved with the project. Save it, or
   say so in the UI. Today it's only documented.
-- **Split the README.** ~1,200 lines. Keep a short README (what it is, quick
-  start, links) and move the reference into `docs/`. The tutorial already
-  stands alone.
 - **Release habit.** Tag a release when something is known-good on the real
   box (`git tag v0.x`), keep a short `CHANGELOG.md`, and keep `main` for good
   states with work on branches. Right now `main` is both the live app and the

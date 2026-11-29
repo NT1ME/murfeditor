@@ -1,7 +1,7 @@
 # Architecture
 
 A map of the code: where things live, how they connect, and where to start
-for a given change. For how to *use* the app see `README.md`; for the
+for a given change. For how to *use* the app see `README.md` and `docs/`; for the
 walkthroughs see `TUTORIAL.md`; for what's planned see `ROADMAP.md`; for
 known tidy-ups see `CLEANUP.md`.
 
@@ -95,7 +95,7 @@ halted).
 | I want to... | Start here |
 |---|---|
 | Add a button on the pattern toolbar | `pattern-toolbar.js` (pick the `init…` group), markup in `index.html` |
-| Add a keyboard shortcut | `shortcuts.js`: add an entry to `GLOBAL_SHORTCUTS` or `CMD_SHORTCUTS`, add a line to `tests/shortcuts.test.js`, then the README shortcut table and the `?` overlay (`help-and-hints.js`) |
+| Add a keyboard shortcut | `shortcuts.js`: add an entry to `GLOBAL_SHORTCUTS` or `CMD_SHORTCUTS`, add a line to `tests/shortcuts.test.js`, then the shortcut tables in `docs/` and the `?` overlay (`help-and-hints.js`) |
 | Change what gets sent for a control | `output.js` (and `midiSend` for the transport) |
 | Change timing / clock behaviour | `clock.js` (`clockTick`, `startTimer`, `clockPlay`) |
 | Change Division handling | `clock.js` (`requestDivision`, `divisionSendBlocker`), mapping in `map-external.js` |

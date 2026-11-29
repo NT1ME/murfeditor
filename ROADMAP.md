@@ -35,8 +35,8 @@ Not in strict priority order except where noted.
   ticking silently in the background) and holds off sending during an
   in-flight SysEx dump, so it can't land a note/CC in the middle of a
   Set Chain dump and wedge the MuRF's MIDI receiver the way the original
-  Halt-state failure mode (see the README's safety section) did.
-  Not yet saved with the project - see the README's Sequencer section.
+  Halt-state failure mode (see [docs/safety.md](docs/safety.md)) did.
+  Not yet saved with the project - see [docs/sequencer.md](docs/sequencer.md).
   Deferred from the original design: the "chain row can't have empty
   trigger/sustain/step data while a pattern is actively playing" Playlist
   constraint was never built, since the Sequencer ended up as its own

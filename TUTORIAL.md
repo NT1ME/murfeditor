@@ -4,7 +4,7 @@ You'll build three patterns, chain them, then record a clip on top of the chain.
 Every key below was actually pressed in the app and the result checked, so the
 "you'll see" lines are real. Keys are written for a Mac: Cmd, Option, Shift.
 
-The reference manual is `README.md`. This is the hands-on version.
+The reference manual starts at `README.md` and continues in `docs/`. This is the hands-on version.
 
 ---
 

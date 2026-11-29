@@ -12,7 +12,7 @@ function isTextEntry(el) {
 
 // Shortcuts that work anywhere (transport, resets, tempo, division). Checked
 // in order, first match wins and its default is prevented. `when` is the exact
-// key combination; `help` is what it does, for the README and the ? overlay.
+// key combination; `help` is what it does, for the manual and the ? overlay.
 const cmdOrCtrl = (e) => e.metaKey || e.ctrlKey;
 const altOnly = (e) => e.altKey && !e.metaKey && !e.ctrlKey;
 const GLOBAL_SHORTCUTS = [
