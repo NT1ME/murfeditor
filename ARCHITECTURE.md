@@ -49,7 +49,7 @@ scripts/lint.js       lint across all js files -> npm run lint
 | `help-and-hints.js` | Digit-key maps, on-screen key hints, help overlay. |
 | `clock.js` | **The transport**: divisions, tempo, Play/Stop, tick scheduling, clip recording/playback, Division hold-and-send. |
 | `project.js` | Save/open project (merge on open), Send state. |
-| `shortcuts.js` | The global `keydown` handler (all keyboard shortcuts). |
+| `shortcuts.js` | The global `keydown` handler. Transport and Cmd shortcuts are tables (`GLOBAL_SHORTCUTS`, `CMD_SHORTCUTS`); the single-key pattern/performance shortcuts are still an `if` chain. |
 | `playlist.js` | Playlist: rows, chains, clip rows, the SysEx dump queue, Set chain. |
 | `sequencer.js` | Sequencer tab: the Trigger/Sustain/Mute/CC grid and its playback. |
 | `playlist-init.js` | Event wiring for the Playlist page. |
@@ -95,7 +95,7 @@ halted).
 | I want to... | Start here |
 |---|---|
 | Add a button on the pattern toolbar | `pattern-toolbar.js` (pick the `init…` group), markup in `index.html` |
-| Add a keyboard shortcut | `shortcuts.js`; then the README shortcut table and the `?` overlay (`help-and-hints.js`) |
+| Add a keyboard shortcut | `shortcuts.js`: add an entry to `GLOBAL_SHORTCUTS` or `CMD_SHORTCUTS`, add a line to `tests/shortcuts.test.js`, then the README shortcut table and the `?` overlay (`help-and-hints.js`) |
 | Change what gets sent for a control | `output.js` (and `midiSend` for the transport) |
 | Change timing / clock behaviour | `clock.js` (`clockTick`, `startTimer`, `clockPlay`) |
 | Change Division handling | `clock.js` (`requestDivision`, `divisionSendBlocker`), mapping in `map-external.js` |
@@ -132,7 +132,7 @@ npm run check      both
 `tests/lib.js` provides a fake MIDI output and input so the real code paths
 run without hardware. Each `tests/*.test.js` file covers one area (transport,
 external clock + relay, Send panel, Division map + hold, clip repeat, project
-load, a UI smoke sweep). CI runs lint and tests on every push.
+load, every shortcut, keyboard-driven pattern editing, a UI smoke sweep). CI runs lint and tests on every push.
 
 What tests can't see is the MuRF itself: anything touching the send path still
 needs a check on the real box.

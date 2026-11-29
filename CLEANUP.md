@@ -25,7 +25,10 @@ See `ARCHITECTURE.md` for how the code is laid out today.
 - `index.html` split: markup only, `css/app.css`, and 24 `js/*.js` files
   (classic scripts, one global scope, load order in `index.html`).
 - Oversized functions split into named parts: `initClock` (project code moved
-  to `project.js`), `initPatternToolbar` (9 groups).
+  to `project.js`), `initPatternToolbar` (9 groups), `initPlaylist`,
+  `initMapExternal`. The `window._…` function hand-offs are gone.
+- Transport and Cmd shortcuts are tables with a test per entry; keyboard-driven
+  pattern editing is covered end to end.
 - All `localStorage` through `storage.js`; failed saves are reported.
 - One send path: everything to the selected output goes through `midiSend`.
 - Removed all 37 `typeof x === 'function'` guards, dead functions, an
@@ -37,22 +40,25 @@ See `ARCHITECTURE.md` for how the code is laid out today.
 
 ## Next, in priority order
 
-### 1. Shortcut tests, then a shortcut table
-`shortcuts.js` is one ~500-line `if` chain in a single `keydown` handler where
-order matters (early `return`s, shared locals like `k`, `tag`, `textField`).
-There are also 12 `keydown` listeners across the files. First write a test per
-shortcut (press the key in a known context, assert the state change); only
-then convert to a table `{ key, mods, context, action, help }` dispatched in
-one place. The README shortcut tables and the `?` overlay can then be
-generated from the same data. They have drifted before (Cmd+Tab, `?` hold vs
-toggle, Step-mode key), and a duplicate Cmd+O handler had been dead for a
-while. Do not restructure it without the tests.
+### 1. Finish the shortcut table
+The transport shortcuts (`GLOBAL_SHORTCUTS`) and the Cmd shortcuts
+(`CMD_SHORTCUTS`) are now tables, with a test per entry (`tests/shortcuts.test.js`)
+plus keyboard-driven editing tests (`tests/pattern-editing.test.js`). Still a
+~300-line `if` chain in `shortcuts.js`: the single-key pattern/performance
+shortcuts, which depend on shared locals (`k`, `tag`, `textField`) and on tab
+context. There are also 12 `keydown` listeners across the files. Next: add
+tests for the single-key shortcuts and the Tab/arrow focus handling, convert
+them to the same `{ when, run, help }` shape, then generate the README
+shortcut tables and the `?` overlay from the `help` strings. They have drifted
+before (Cmd+Tab, `?` hold vs toggle, Step-mode key). Don't restructure
+without the tests.
 
-### 2. Two more oversized functions
-`initShortcuts` (see above), `initKeyboard` (~170 lines), `initPlaylist`
-(~160), `initStack` (~110), `initMainControls` (~110). Same method as the
-toolbar split: cut at statement boundaries into named `init…` groups; lint
-will flag any local the pieces shared.
+### 2. Remaining long functions
+`initKeyboard` (~170 lines) and `initStack` (~110) are self-contained widgets
+with private state, so they may be fine as they are; `initMainControls`
+(~110) and `applyProject` (~100) could still be cut into named groups. Same
+method as before: cut at statement boundaries, lint flags any local the pieces
+shared.
 
 ### 3. Real ES modules
 The classic-script split gave the structure but not isolation: any file can
