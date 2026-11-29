@@ -1,16 +1,24 @@
 // Global keyboard shortcuts.
 // (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
-function initShortcuts() {
-  function isTextEntry(el) {
-    if (!el) return false;
-    const tag = el.tagName || '';
-    const ttype = el.type || '';
-    return tag === 'TEXTAREA' || (tag === 'INPUT' && (ttype === 'text' || ttype === 'search' || ttype === 'number' || el.id === 'nameModalInput'));
-  }
-  document.addEventListener('keydown', (e) => {
-    if (e.target && e.target.id === 'divSelect' && e.key.startsWith('Arrow')) {
-      e.preventDefault();
+// True when the key press is going into a text or number box, where letters
+// and most shortcuts must be left alone.
+function isTextEntry(el) {
+  if (!el) return false;
+  const tag = el.tagName || '';
+  const ttype = el.type || '';
+  return tag === 'TEXTAREA' || (tag === 'INPUT' && (ttype === 'text' || ttype === 'search' || ttype === 'number' || el.id === 'nameModalInput'));
+}
+
+// Shortcuts that work anywhere (transport, resets, tempo, division). Checked
+// in order, first match wins and its default is prevented. `when` is the exact
+// key combination; `help` is what it does, for the README and the ? overlay.
+const cmdOrCtrl = (e) => e.metaKey || e.ctrlKey;
+const altOnly = (e) => e.altKey && !e.metaKey && !e.ctrlKey;
+const GLOBAL_SHORTCUTS = [
+  { help: 'Division: step through the list (focused Division menu)',
+    when: (e) => e.target && e.target.id === 'divSelect' && e.key.startsWith('Arrow'),
+    run: (e) => {
       const sel = e.target;
       const n = CLOCK_DIVS.length;
       let i = parseInt(sel.value, 10) || 0;
@@ -18,69 +26,53 @@ function initShortcuts() {
       sel.value = String(i);
       state.clock.div = i;
       applyDivision();
-      return;
-    }
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey && !isTextEntry(e.target)) {
-      e.preventDefault();
-      document.getElementById('btnPlayClip')?.click();
-      return;
-    }
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !isTextEntry(e.target)) {
-      e.preventDefault();
-      clockPlay(false);
-      return;
-    }
-    if (e.key === 'Enter' && e.shiftKey && !isTextEntry(e.target)) {
-      e.preventDefault();
-      clockPlay(true);
-      return;
-    }
-    if (e.code === 'Space' && e.altKey && !isTextEntry(e.target)) {
-      e.preventDefault();
-      pauseAll();
-      return;
-    }
-    if (e.code === 'Space' && e.shiftKey && !isTextEntry(e.target)) {
-      e.preventDefault();
-      clockStopDevice();
-      return;
-    }
-    if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyZ' && !isTextEntry(e.target)) {
-      e.preventDefault();
-      resetAll();
-      return;
-    }
-    if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyX' && !isTextEntry(e.target)) {
-      e.preventDefault();
-      resetLists();
-      return;
-    }
-    if ((e.key === '\\' || e.code === 'Backslash') && !isTextEntry(e.target)) {
-      e.preventDefault();
-      punchOut();
-      return;
-    }
-    if (e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && activeTab() === 'sequencer' && !isTextEntry(e.target)) {
-      e.preventDefault();
-      seqResizeFocusedBlock(e.key === 'ArrowRight' ? 1 : -1);
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B') && !isTextEntry(e.target)) {
-      e.preventDefault();
-      cycleDivBank();
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && /^[0-9]$/.test(e.key)) {
-      e.preventDefault();
+    } },
+  { help: 'Cmd+Shift+Enter: play the loaded clip',
+    when: (e) => e.key === 'Enter' && cmdOrCtrl(e) && e.shiftKey && !isTextEntry(e.target),
+    run: () => document.getElementById('btnPlayClip')?.click() },
+  { help: 'Cmd+Enter: Continue',
+    when: (e) => e.key === 'Enter' && cmdOrCtrl(e) && !isTextEntry(e.target),
+    run: () => clockPlay(false) },
+  { help: 'Shift+Enter: Play from the start',
+    when: (e) => e.key === 'Enter' && e.shiftKey && !isTextEntry(e.target),
+    run: () => clockPlay(true) },
+  { help: 'Option+Space: Pause all',
+    when: (e) => e.code === 'Space' && e.altKey && !isTextEntry(e.target),
+    run: () => pauseAll() },
+  { help: 'Shift+Space: Stop',
+    when: (e) => e.code === 'Space' && e.shiftKey && !isTextEntry(e.target),
+    run: () => clockStopDevice() },
+  { help: 'Option+Z: Reset all',
+    when: (e) => altOnly(e) && e.code === 'KeyZ' && !isTextEntry(e.target),
+    run: () => resetAll() },
+  { help: 'Option+X: Reset lists',
+    when: (e) => altOnly(e) && e.code === 'KeyX' && !isTextEntry(e.target),
+    run: () => resetLists() },
+  { help: 'Backslash: arm / punch out a recording',
+    when: (e) => (e.key === '\\' || e.code === 'Backslash') && !isTextEntry(e.target),
+    run: () => punchOut() },
+  { help: 'Sequencer: Option+Left/Right resizes the focused block',
+    when: (e) => altOnly(e) && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && activeTab() === 'sequencer' && !isTextEntry(e.target),
+    run: (e) => seqResizeFocusedBlock(e.key === 'ArrowRight' ? 1 : -1) },
+  { help: 'Cmd+B: cycle the Division bank',
+    when: (e) => cmdOrCtrl(e) && !e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B') && !isTextEntry(e.target),
+    run: () => cycleDivBank() },
+  { help: 'Cmd+1..0: jump to a Division slot in the bank (or assign it while mapping)',
+    when: (e) => cmdOrCtrl(e) && !e.altKey && /^[0-9]$/.test(e.key),
+    run: (e) => {
       const slot = e.key === '0' ? 9 : (parseInt(e.key, 10) - 1);
       if (state.mapMode) mapCustomSlot(slot);
       else jumpBankSlot(slot);
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.key === '[' || e.key === ']')) {
-      e.preventDefault();
-      bumpBpm((e.code === 'BracketRight' || e.key === ']') ? 1 : -1);
-      return;
+    } },
+  { help: 'Cmd+[ / Cmd+]: tempo down / up',
+    when: (e) => cmdOrCtrl(e) && !e.altKey && (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.key === '[' || e.key === ']'),
+    run: (e) => bumpBpm((e.code === 'BracketRight' || e.key === ']') ? 1 : -1) },
+];
+
+function initShortcuts() {
+  document.addEventListener('keydown', (e) => {
+    for (const sc of GLOBAL_SHORTCUTS) {
+      if (sc.when(e)) { e.preventDefault(); sc.run(e); return; }
     }
     if (isTextEntry(e.target) && e.key !== 'Tab' && !(e.metaKey || e.ctrlKey)) return;
     if (state.mapMode && /^[0-9]$/.test(e.key)) {
