@@ -2165,15 +2165,10 @@
       } else if (m.kind === 'division') {
         // The value is a CC9-style number: whichever division's range it
         // falls in (the same ranges the MuRF itself uses) becomes the
-        // current Division, exactly as if picked from the dropdown - screen,
-        // CC9 to the box, and any take being recorded all follow.
-        const i = divisionIndexForCC(value);
-        if (i !== state.clock.div) {
-          state.clock.div = i;
-          const sel = document.getElementById('divSelect');
-          if (sel) sel.value = String(i);
-          applyDivision();
-        }
+        // current Division. The screen follows at once; the CC9 to the box
+        // (and the take, if recording) goes out when requestDivision decides
+        // it's safe.
+        requestDivision(divisionIndexForCC(value));
       } else {
         // Plain action button: fire once per rising edge (press), ignore
         // releases entirely - matches a Twister button in Hold/momentary
@@ -2570,6 +2565,7 @@
       // yank the MuRF onto slot 2 just because a chain happens to be set.
       // Reset Lists (below) is the one that re-parks onto the chain's
       // first row - that's the button for "start the chain over."
+      state.clock.divPending = false;
       resetTransportAndState();
       haltPattern();
       flashBtn('btnResetAll');
@@ -4946,6 +4942,7 @@
       setStatus('BPM ' + next);
     }
     function applyDivision() {
+      state.clock.divPending = false;
       const d = CLOCK_DIVS[state.clock.div];
       if (d) {
         sendCC(9, d.cc);
@@ -4955,6 +4952,42 @@
       if (state.follow) updatePlayheads();
       releaseAllLatched();
       if (typeof unstickPerfUi === 'function') unstickPerfUi();
+    }
+    // A Division set from outside (Map External) isn't always safe to send
+    // the moment it arrives: CC9 only acts as a divider once real clock
+    // ticks have been flowing for a moment (see DIVISION_LOCK_DELAY_MS), a
+    // halted MuRF shouldn't be sent to, and anything landing in the middle
+    // of a SysEx dump can corrupt it. So the screen follows immediately but
+    // the CC9 is held until all of that is clear, then sent once. A newer
+    // value replaces a held one, and a manual pick (applyDivision) cancels it.
+    let divisionFlushTimer = null;
+    function divisionSendBlocker() {
+      const c = state.clock;
+      if (!c.running) return 'the clock is stopped';
+      if (c.halted) return 'the MuRF is halted';
+      if (setChainBusy || dumpQueueBusy || performance.now() < (c.sysexBusyUntil || 0)) return 'a pattern dump is going out';
+      if (performance.now() - (c.playStartedAt || 0) < DIVISION_LOCK_DELAY_MS) return 'the clock only just started';
+      return null;
+    }
+    function flushPendingDivision() {
+      const c = state.clock;
+      if (!c.divPending) { clearInterval(divisionFlushTimer); divisionFlushTimer = null; return; }
+      if (divisionSendBlocker()) return;
+      applyDivision();
+      setStatus('Division ' + (CLOCK_DIVS[c.div] || {}).name + ' sent');
+    }
+    function requestDivision(i) {
+      const c = state.clock;
+      if (i === c.div && !c.divPending) return;
+      c.div = i;
+      const sel = document.getElementById('divSelect');
+      if (sel) sel.value = String(i);
+      const why = state.output ? divisionSendBlocker() : null;
+      if (!why) { applyDivision(); return; }
+      c.divPending = true;
+      updateClockReadout();
+      setStatus('Division ' + CLOCK_DIVS[i].name + ' held - ' + why + '. It sends once that clears.');
+      if (!divisionFlushTimer) divisionFlushTimer = setInterval(flushPendingDivision, 100);
     }
     function currentBankSlots() {
       const b = state.clock.bank || 0;
@@ -5165,6 +5198,7 @@
       // Play/Continue press does.
       if (!(opts && opts.skipArm)) armClockOn();
       c.running = true;
+      c.playStartedAt = performance.now();
       if (fromStart) {
         c.tick = 0;
         c.seqStep = 0;
@@ -5478,6 +5512,7 @@
         // the button need the same direct reset or they'd be left showing
         // "on" for something that's actually off.
         state.clock.relayToOutput = false;
+        state.clock.divPending = false;
         document.getElementById('btnExtRelay')?.classList.remove('on');
         if (state.playlist) {
           state.playlist.running = false;

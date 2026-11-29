@@ -1022,6 +1022,17 @@ every CC with that number on that channel sets the division from its value.
 Keep notes in the Mute, Trigger, and Sustain ranges off that track: Track
 passes them straight through to the bands.
 
+**Held until it's safe.** A Division that arrives this way moves the
+dropdown right away, but the CC9 itself goes out only when it can do
+something: the clock is running, the MuRF isn't halted, no pattern dump or
+Set chain is in flight, and the clock has been ticking for about 200 ms
+(CC9 doesn't take hold before that). Until then the status bar says
+`Division … held - <reason>`, and the CC9 goes out once, by itself, as soon
+as the reason clears. If several CCs arrive while it's held, only the latest
+is sent. Picking a division by hand in the dropdown sends immediately and
+cancels anything held. Reset All and loading a project drop a held change.
+A take being recorded captures the CC9 when it's actually sent.
+
 **Input ports** — checking **Track** on a port is the only thing you need
 for mapping to work from it; it also passes that port's Mute/Trigger/
 Sustain notes straight through to the Keyboard/Stack engine automatically,

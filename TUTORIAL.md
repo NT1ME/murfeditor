@@ -334,11 +334,14 @@ Sending a value in the division that's already current does nothing.
 
 **Things to watch**
 
-- **Do it while the clock is running.** Division only takes hold once the
-  MuRF has been receiving real clock ticks for a moment. Sent while stopped
-  or halted, it lands as a plain Rate change and is lost when sync resumes.
-  Change it a beat or two into playback. (The MuRF only treats CC9 as a
-  divider while it's MIDI-synced, which means Relay -> MuRF is on.)
+- **Timing is handled for you.** Division only takes hold once the MuRF
+  has been receiving real clock ticks for a moment, so the VC moves the
+  dropdown right away but holds the CC9 until the clock is running, the
+  MuRF isn't halted, no pattern dump is going out, and about 200 ms of
+  ticks have passed. The status bar says `held - <reason>` while it waits,
+  then sends once. If several CCs arrive meanwhile, only the last counts.
+  (The MuRF only treats CC9 as a divider while it's MIDI-synced, which
+  means Relay -> MuRF is on.)
 - **Pick a CC number the MuRF doesn't use for itself.** Not 20 (Halt / Filter 1)
   and not 102 (sets the MuRF's channel). The VC doesn't forward this CC, so
   it's only a problem if that stream ever reaches the MuRF, but it's free to
@@ -346,8 +349,6 @@ Sending a value in the division that's already current does nothing.
 - **No notes on that track in the Mute, Trigger, or Sustain ranges.** Track
   passes them straight through to the bands. Notes can't learn the Division
   mapping, only a CC can.
-- **Not during Set chain.** The app doesn't hold a Division change back while
-  a pattern dump is going out, so don't automate one across a Set chain.
 
 ---
 
