@@ -5449,20 +5449,7 @@
         try { if (typeof window._refreshRowSelect === 'function') window._refreshRowSelect(); } catch (e) { errs.push('rows-list'); }
         updateClockReadout();
         if (typeof updateChainChrome === 'function') updateChainChrome();
-        // Last, once the clock/halt state above is settled. Same spaced-out
-        // send as Send panel (and the same refusals), instead of the old
-        // all-at-once burst that also included Clock Sync.
-        let sendTail = 'nothing sent';
-        if (p.panel && state.output && !errs.includes('panel')) {
-          const n = sendPanelStaggered(release => {
-            release();
-            setStatus('Project loaded - Main values sent, spaced out. Filter levels, Rate and Clock Sync skipped');
-          });
-          sendTail = n === false
-            ? 'Main values not sent (' + document.getElementById('status').textContent + ')'
-            : 'sending ' + n + ' Main values...';
-        }
-        setStatus(errs.length ? ('Project loaded with errors: ' + errs.join(', ')) : 'Project loaded — Clock off, ' + sendTail);
+        setStatus(errs.length ? ('Project loaded with errors: ' + errs.join(', ')) : 'Project loaded — Clock off, nothing sent');
       }
       function sendAppState() {
         // Main values first (spaced out), then the slot's Program Change,

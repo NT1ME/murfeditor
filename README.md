@@ -65,13 +65,19 @@ slot's Program Change, then the pattern, spaced out rather than all at once
 (see Send panel in the Main section for what's skipped and why). It refuses
 to run while the MuRF is Halted or a Set Chain is in progress.
 
-**A caveat worth knowing:** loading a project also sends the Main tab's
-panel values to the box if a port is selected. It does it the same way Send
-panel does: one value every 25 ms, never as a burst, and only the Main
-values. The filter levels, Rate, Clock Sync, and the MIDI channel are
-skipped. It won't send while the MuRF is Halted, and the status bar says so
-when it holds back. If you'd rather the box keep its own settings, disconnect
-the MIDI port first, load the project, then reconnect.
+**Opening a project sends nothing to the box.** It only shows you what you
+were working on. To put the Main values on the box, press Send panel; to
+send those plus the pattern, press Send state.
+
+**Opening a project replaces, it doesn't merge.** The pattern library, the
+saved rows, the saved clips, the saved lists, the digit map, and the MIDI
+mappings are all swapped for the project's copies. Anything you saved after
+that project was written is gone. Save a fresh project first if you might
+want it back. The Playlist comes back as you left it (rows, clip rows, bar
+counts, loop modes), but with Chain off: turn Chain on and press Set chain
+again before you play it. The Sequencer grid isn't part of a project, so it
+is left as it is. If Auto Send was on when the project was saved, it comes
+back on, so your next edit will send the pattern.
 
 **Clock cluster:**
 
