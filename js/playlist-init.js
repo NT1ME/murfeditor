@@ -1,8 +1,7 @@
 // Playlist page wiring (event handlers).
 // (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
-function initPlaylist() {
-  ensurePlRows();
+function initPlaylistRows() {
   const rc = document.getElementById('plRowCount');
   if (rc && !rc.options.length) {
     for (let i = 0; i <= 22; i++) {
@@ -60,6 +59,9 @@ function initPlaylist() {
       setStatus('PC offset set to ' + ms + 'ms early');
     });
   })();
+}
+
+function initPlaylistModes() {
   document.getElementById('btnPlSendRow')?.addEventListener('click', () => sendDumpRow());
   document.getElementById('btnPlSendAll')?.addEventListener('click', sendDumpAll);
   document.getElementById('btnPlLoop')?.addEventListener('click', () => { state.playlist.playMode = 'loop'; updateChainChrome(); });
@@ -89,6 +91,9 @@ function initPlaylist() {
     }
     renderPlaylist();
   });
+}
+
+function initPlaylistLibrary() {
   document.getElementById('btnPlRefreshLib')?.addEventListener('click', () => {
     refreshPlaylistMenus();
     setStatus('Pattern and clip menus refreshed');
@@ -162,4 +167,10 @@ function initPlaylist() {
       }
     });
   });
+}
+
+function initPlaylist() {
+  initPlaylistRows();
+  initPlaylistModes();
+  initPlaylistLibrary();
 }

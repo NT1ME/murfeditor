@@ -115,7 +115,7 @@ function armMapExternalTarget(el) {
   setStatus('Map External: move a knob/fader or press a button on your controller for ' + el.id.replace(/^btn|^tog|^slider-cc-/, ''));
 }
 
-function initMapExternal() {
+function initMapLearn() {
   const btn = document.getElementById('btnMapExternal');
   btn?.addEventListener('click', () => {
     state.mapExternalMode = !state.mapExternalMode;
@@ -144,6 +144,9 @@ function initMapExternal() {
       setStatus('All external mappings cleared');
     });
   });
+}
+
+function initRelAbsToast() {
   document.getElementById('raAbsBtn')?.addEventListener('click', () => setToastMode('absolute'));
   document.getElementById('raRelBtn')?.addEventListener('click', () => setToastMode('relative'));
   document.getElementById('raStepInput')?.addEventListener('change', (e) => {
@@ -159,6 +162,9 @@ function initMapExternal() {
   });
 
   refreshMidiMapLibrarySelect();
+}
+
+function initMapLibrary() {
   document.getElementById('btnMidiMapLoad')?.addEventListener('click', () => {
     const name = document.getElementById('midiMapLibrary').value;
     if (!name) { setStatus('Pick a saved mapping set first'); return; }
@@ -222,6 +228,12 @@ function initMapExternal() {
     reader.readAsText(file);
     e.target.value = '';
   });
+}
+
+function initMapExternal() {
+  initMapLearn();
+  initRelAbsToast();
+  initMapLibrary();
 }
 
 function setToastMode(mode) {
