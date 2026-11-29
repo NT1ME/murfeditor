@@ -1,0 +1,11 @@
+{
+  "name": "murfeditor",
+  "private": true,
+  "description": "MF-105M Virtual Controller - single-page Web MIDI editor for the Moog MIDI MuRF",
+  "scripts": {
+    "test": "node tests/run.js"
+  },
+  "devDependencies": {
+    "playwright": "^1.40.0"
+  }
+}
