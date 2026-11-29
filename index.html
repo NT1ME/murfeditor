@@ -4238,7 +4238,7 @@
         } else {
           el.classList.toggle('on', toggleUiOn(parseInt(cc,10), v));
         }
-        /* restore UI; send later via applyPanelMidi */
+        /* restore UI only; sending is sendPanelStaggered's job */
       });
     }
 
@@ -4273,16 +4273,6 @@
       const wait = Math.max(0, t0 + list.length * PANEL_SEND_GAP_MS - performance.now());
       setTimeout(() => { if (afterFn) afterFn(release); else release(); }, wait);
       return list.length;
-    }
-    function applyPanelMidi(panel) {
-      if (!panel || !state.output) return;
-      const skip = new Set(['20','21','22','23','24','25','26','27','9','channel']);
-      Object.keys(panel).forEach(k => {
-        if (skip.has(k)) return;
-        const n = parseInt(k, 10);
-        if (isNaN(n)) return;
-        sendCC(n, panel[k] | 0);
-      });
     }
     function saveLibraryDump(name, bytes, slot) {
       const lib = loadLibrary();
@@ -5376,7 +5366,7 @@
             state.pattern.bands = p.pattern.bands.map(b => ({ length: b.length || 1, steps: new Set(b.steps || []) }));
           }
         } catch (e) { errs.push('pattern'); }
-        try { if (p.panel) { applyPanel(p.panel); applyPanelMidi(p.panel); } } catch (e) { errs.push('panel'); }
+        try { if (p.panel) applyPanel(p.panel); } catch (e) { errs.push('panel'); }
         try {
           if (p.bpm) { state.clock.bpm = p.bpm; const b = document.getElementById('bpmBox'); if (b) b.value = p.bpm; }
           if (p.div != null) { state.clock.div = p.div; const s = document.getElementById('divSelect'); if (s) s.value = String(p.div); }
@@ -5459,7 +5449,20 @@
         try { if (typeof window._refreshRowSelect === 'function') window._refreshRowSelect(); } catch (e) { errs.push('rows-list'); }
         updateClockReadout();
         if (typeof updateChainChrome === 'function') updateChainChrome();
-        setStatus(errs.length ? ('Project loaded with errors: ' + errs.join(', ')) : 'Project loaded — Clock off, nothing sent');
+        // Last, once the clock/halt state above is settled. Same spaced-out
+        // send as Send panel (and the same refusals), instead of the old
+        // all-at-once burst that also included Clock Sync.
+        let sendTail = 'nothing sent';
+        if (p.panel && state.output && !errs.includes('panel')) {
+          const n = sendPanelStaggered(release => {
+            release();
+            setStatus('Project loaded - Main values sent, spaced out. Filter levels, Rate and Clock Sync skipped');
+          });
+          sendTail = n === false
+            ? 'Main values not sent (' + document.getElementById('status').textContent + ')'
+            : 'sending ' + n + ' Main values...';
+        }
+        setStatus(errs.length ? ('Project loaded with errors: ' + errs.join(', ')) : 'Project loaded — Clock off, ' + sendTail);
       }
       function sendAppState() {
         // Main values first (spaced out), then the slot's Program Change,

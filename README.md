@@ -65,13 +65,13 @@ slot's Program Change, then the pattern, spaced out rather than all at once
 (see Send panel in the Main section for what's skipped and why). It refuses
 to run while the MuRF is Halted or a Set Chain is in progress.
 
-**A caveat worth knowing:** loading a project does re-transmit most of the
-Main tab's panel controls live over MIDI if a port is currently selected —
-despite the status message you'll see saying "nothing sent." It deliberately
-holds back the filter levels, Rate/Division, and MIDI channel (those would
-either stop or hijack the box), but everything else on the Main panel does
-go out the moment you load a project with a port connected. If you don't
-want that, disconnect the MIDI port first, load the project, then reconnect.
+**A caveat worth knowing:** loading a project also sends the Main tab's
+panel values to the box if a port is selected. It does it the same way Send
+panel does: one value every 25 ms, never as a burst, and only the Main
+values. The filter levels, Rate, Clock Sync, and the MIDI channel are
+skipped. It won't send while the MuRF is Halted, and the status bar says so
+when it holds back. If you'd rather the box keep its own settings, disconnect
+the MIDI port first, load the project, then reconnect.
 
 **Clock cluster:**
 
