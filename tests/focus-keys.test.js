@@ -1,7 +1,7 @@
 // Characterization of Tab / Shift+Tab / Option+Tab / G / tab-cycling / single-key
 // pattern shortcuts exactly as they behave today, so the handler can be
-// reorganised without changing anything. (One quirk is frozen on purpose: the
-// second Option+Tab lands on the page body; see CLEANUP.md.)
+// reorganised without changing anything. (Dropdowns are "armed" rather than
+// focused, so document.activeElement reads BODY when Option+Tab lands on one.)
 exports.run = async (t) => {
   const { page } = t;
   const act = () => t.eval(() => { const a = document.activeElement; return a ? (a.id || (a.dataset.band != null && 'band' + a.dataset.band) || a.tagName) : null; });
