@@ -170,8 +170,7 @@ function initKeyboard() {
 
   document.getElementById('btnNoteReset').addEventListener('click', () => {
     flashBtn('btnNoteReset');
-    sendNoteOn(65, 100);
-    setTimeout(() => sendNoteOff(65), 50);
+    pulseNote(MURF_NOTE_CLOCK_RESET);
     setStatus('Note 65 — Pattern clock reset');
   });
   document.getElementById('btnNotePriority').addEventListener('click', () => {
@@ -290,8 +289,7 @@ function initStack() {
 
   document.getElementById('btnStackReset')?.addEventListener('click', () => {
     flashBtn('btnStackReset');
-    sendNoteOn(65, 100);
-    setTimeout(() => sendNoteOff(65), 50);
+    pulseNote(MURF_NOTE_CLOCK_RESET);
   });
   document.getElementById('btnStackPriority')?.addEventListener('click', () => {
     state.notePriority = !state.notePriority;
@@ -385,8 +383,7 @@ function initPerfComputerKeys() {
   document.getElementById('btnLatch')?.addEventListener('click', toggleLatch);
   document.getElementById('btnStackLatch')?.addEventListener('click', toggleLatch);
   function fire108() {
-    sendNoteOn(108, 100);
-    setTimeout(() => sendNoteOff(108), 50);
+    pulseNote(MURF_NOTE_STEP);
     setStatus('Step / 108');
   }
   document.getElementById('btnKeyStep')?.addEventListener('click', fire108);
@@ -480,8 +477,7 @@ function initGlobalResets() {
     updatePlayheads();
   });
   document.getElementById('btnGlobalClockReset').addEventListener('click', () => {
-    sendNoteOn(65, 100);
-    setTimeout(() => sendNoteOff(65), 50);
+    pulseNote(MURF_NOTE_CLOCK_RESET);
     state.clock.seqStep = 0;
     releaseAllLatched();
     setStatus('Clock Reset (Note 65) — latch cleared');

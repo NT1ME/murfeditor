@@ -25,7 +25,6 @@ SEQ_BASE_DIVISIONS.forEach(d => {
   SEQ_DIVISIONS.push({ name: d.name + ' triplet', ticks: d.ticks * 2 / 3 });
 });
 SEQ_DIVISIONS.push({ name: 'Free (1 tick)', ticks: 1 });
-const SEQ_TRIGGER_GATE_MS = 30; // fixed short gate for a Trigger/Step pulse's Note Off
 
 const SEQ_CC_TARGETS = [
   { name: 'Drive', cc: 2 },

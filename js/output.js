@@ -99,8 +99,7 @@ function unstickPerfUi() {
 }
 function sendStep108() {
   state.clock.seqStep = (state.clock.seqStep || 0) + 1;
-  sendNoteOn(108, 100);
-  setTimeout(() => sendNoteOff(108), 50);
+  pulseNote(MURF_NOTE_STEP);
   setStatus('Stop pattern (108)');
   updatePlayheads();
 }
@@ -146,6 +145,12 @@ function sendNoteOn(note, vel = 100, timestamp) {
 function sendNoteOff(note, timestamp) {
   if (state.clock && state.clock.recording) recordEvent({ kind: 'off', note: note & 0x7F });
   midiSend([0x80 | midiChannelByte(), note & 0x7F, 0], timestamp);
+}
+// The MuRF takes two command notes as a short pulse: Step (advance the
+// pattern, or stop it) and reset-the-pattern-clock.
+function pulseNote(note, vel = 100) {
+  sendNoteOn(note, vel);
+  setTimeout(() => sendNoteOff(note), MURF_COMMAND_GATE_MS);
 }
 function midiPanic() {
   if (state.output) {

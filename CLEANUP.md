@@ -22,7 +22,7 @@ See `ARCHITECTURE.md` for how the code is laid out today.
 - Tests in the repo (`tests/`), `npm test`, and CI on every push.
 - Linter across all scripts (`npm run lint`), in CI; undefined names, unused
   code and swallowed errors now fail the build.
-- `index.html` split: markup only, `css/app.css`, and 23 `js/*.js` files
+- `index.html` split: markup only, `css/app.css`, and 24 `js/*.js` files
   (classic scripts, one global scope, load order in `index.html`).
 - Oversized functions split into named parts: `initClock` (project code moved
   to `project.js`), `initPatternToolbar` (9 groups).
@@ -31,6 +31,8 @@ See `ARCHITECTURE.md` for how the code is laid out today.
 - Removed all 37 `typeof x === 'function'` guards, dead functions, an
   unreachable import block and a duplicate shortcut handler.
 - No empty `catch` blocks left; each remaining one says why.
+- Named constants in `constants.js`; the repeated note-pulse code is one `pulseNote`.
+- Long history-style comments rewritten as short "why" notes (the biggest ones; trim the rest as you touch each file).
 - `ARCHITECTURE.md`: file map, tick and send flow, MuRF quirks, "where to start".
 
 ## Next, in priority order
@@ -65,12 +67,11 @@ files call each other's UI refreshers directly. A tiny registry
 (`clock.onTick(fn)`, `onStart`, `onStop`) removes the clock's knowledge of who
 listens, and makes adding a listener a one-line change.
 
-### 5. Name the magic numbers
-`200` (division settle), `25` (panel send gap), `250` (SysEx gap after PC),
-`300` (dump busy), `96`/`24` ticks per bar/quarter. Some are already named
-(`DIVISION_LOCK_DELAY_MS`, `PANEL_SEND_GAP_MS`); gather them in one
-`constants.js` with a one-line "why this number" each. `DIVISION_LOCK_DELAY_MS`
-currently lives in `playlist.js` but belongs with the clock.
+### 5. Name the remaining magic numbers
+The named timing constants are in `constants.js`. Still bare: `96`/`24` ticks
+per bar/quarter (used in many places), the `160`/`220`/`140` ms UI and panic
+delays, and `trimmed.length + 50` in `sendSysex`. Add `TICKS_PER_QUARTER`/
+`TICKS_PER_BAR` and replace the literals one file at a time.
 
 ### 6. One scheduler for timers
 23 `setTimeout` and 2 `setInterval` calls with no shared owner. Anything that

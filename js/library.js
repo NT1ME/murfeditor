@@ -87,8 +87,6 @@ function applyPanel(panel) {
 // while the app isn't arming or relaying anything, and sending it from
 // here would arm the MuRF's clock sync behind the app's back).
 const PANEL_SEND_CCS = [1, 2, 3, 7, 8, 70, 68, 85, 86, 87];
-// ~16ms is what a dragged slider already sends at; 25ms stays clear of that.
-const PANEL_SEND_GAP_MS = 25;
 let panelSendBusy = false;
 // Returns false if it refused to send, else how many values it queued.
 // afterFn(release) runs once the last value has gone out and must call

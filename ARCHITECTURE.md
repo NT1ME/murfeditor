@@ -8,12 +8,12 @@ known tidy-ups see `CLEANUP.md`.
 ## The shape of it
 
 A static web page with no build step. `index.html` is markup only; styles are
-in `css/app.css`; behaviour is 23 plain `<script>` files in `js/`. They are
+in `css/app.css`; behaviour is 24 plain `<script>` files in `js/`. They are
 **classic scripts that share one global scope**, not ES modules: a function
 declared in one file is callable from any other, and the order in `index.html`
 is the load order. Nothing runs at load except `boot()` (the last line of
 `js/boot.js`), so file order only matters for top-level `const`/`let`
-that other files read at load time (`storage.js` therefore loads first).
+that other files read at load time (`storage.js` and `constants.js` therefore load first).
 
 Runs on GitHub Pages straight from `main`. Needs a browser with Web MIDI
 (Chrome/Edge).
@@ -30,6 +30,7 @@ scripts/lint.js       lint across all js files -> npm run lint
 
 | File | What it owns |
 |---|---|
+| `constants.js` | Named timing and note constants, each with why the number is what it is. |
 | `storage.js` | Every `localStorage` key and the only read/write path (`storageRead`/`storageWrite`). |
 | `state.js` | The single `state` object, undo/redo history, session persistence. |
 | `midi-io.js` | Web MIDI ports (`initMIDI`, port pickers) and **`midiSend`**, the one function everything is sent through. |

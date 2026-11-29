@@ -65,14 +65,6 @@ function blankDumpBytes(slot) {
   msg.push(0xF7);
   return new Uint8Array(msg);
 }
-// 200ms is a proven floor, not a guess: a 267-byte dump physically takes
-// ~85ms to transmit at MIDI's fixed 31250 baud, and an 80ms gap once
-// corrupted a chained dump outright (the next dump's F0 landed before
-// the previous one's F7 finished going out), wedging the device until
-// a physical bypass. 250ms keeps clear margin above that floor while
-// cutting Set Chain's total dump time well below the 1000ms this had
-// been bumped to as an earlier, unconfirmed diagnostic.
-const DUMP_GAP_MS = 250;
 let dumpQueueBusy = false;
 function sendSysexSpaced(list, afterFn) {
   const jobs = (list || []).filter(Boolean);
@@ -553,18 +545,6 @@ function playlistRowsReady() {
   }
   return true;
 }
-// How long Set Chain waits after its opening transport message before sending
-// CC9 (Division). CC9 only acts as a clock divider once real clock ticks have
-// reached the MuRF; sent sooner it behaves like a send into a stopped device
-// and the division doesn't hold. 200 ms was confirmed on hardware from a cold
-// start, after Halt, and after Pause All.
-const DIVISION_LOCK_DELAY_MS = 200;
-// How long a Halt must have been in place before Set Chain's own Start can
-// reliably clear it. On hardware a ~3.6 s gap broke MIDI outright; every gap of
-// 24 s or more (five runs, up to ~62 s) was clean, so 24 s is the shortest gap
-// confirmed safe. Read through state.clock.haltSettleMs so it can be changed
-// from the console while testing, without a redeploy.
-const HALT_SETTLE_MS = 24000;
 let setChainBusy = false;
 function setChainNow() {
   const p = state.playlist;
@@ -584,7 +564,7 @@ function setChainNow() {
   // bookkeeping afterwards, so Start costs nothing here.
   //
   // The Halt must also have been in place for HALT_SETTLE_MS before Start can
-  // reliably clear it (see above), so wait out whatever remains first.
+  // reliably clear it (see constants.js), so wait out whatever remains first.
   setChainBusy = true;
   const sinceHalt = state.clock.haltedAt != null ? (performance.now() - state.clock.haltedAt) : Infinity;
   const settleMs = state.clock.haltSettleMs != null ? state.clock.haltSettleMs : HALT_SETTLE_MS;
