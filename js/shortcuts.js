@@ -269,14 +269,6 @@ function initShortcuts() {
       }
       return;
     }
-    if ((e.metaKey || e.ctrlKey) && k === 'o') {
-      e.preventDefault();
-      if (activeTab() === 'clock') {
-        if (e.shiftKey) document.getElementById('btnOpenProject')?.click();
-        else document.getElementById('btnLoadClip')?.click();
-      } else document.getElementById('btnLoadLibrary')?.click();
-      return;
-    }
     if ((e.metaKey || e.ctrlKey) && (k === 'i' || e.code === 'KeyI')) {
       e.preventDefault();
       if (e.shiftKey) document.getElementById('btnInvertSel')?.click();
