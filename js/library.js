@@ -3,18 +3,21 @@
 
 // Pattern library in this browser (localStorage).
 // Name comes from the .syx filename. iCloud folder is the master archive.
-const LIBRARY_KEY = 'murf-pattern-library';
-
 function loadLibrary() {
-  try {
-    return JSON.parse(localStorage.getItem(LIBRARY_KEY) || '{}');
-  } catch (_) {
-    return {};
-  }
+  return storageRead(LIBRARY_KEY, {});
 }
 
 function writeLibrary(lib) {
-  localStorage.setItem(LIBRARY_KEY, JSON.stringify(lib));
+  return storageWrite(LIBRARY_KEY, lib);
+}
+
+// Named single-band rows (Save/Load Row on the pattern toolbar).
+function loadRows() {
+  return storageRead(ROWS_KEY, {});
+}
+
+function writeRows(rows) {
+  return storageWrite(ROWS_KEY, rows);
 }
 
 
@@ -231,7 +234,7 @@ function initFactoryPresets() {
         saveLibraryDump(name, syx, state.pattern.slot);
         refreshLibrarySelect();
         document.getElementById('patternLibrary').value = name;
-        if (typeof refreshPlaylistMenus === 'function') refreshPlaylistMenus();
+        refreshPlaylistMenus();
         setStatus('Saved to library: ' + name);
       } catch (err) {
         setStatus('Save failed: ' + err.message);

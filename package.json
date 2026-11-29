@@ -3,9 +3,13 @@
   "private": true,
   "description": "MF-105M Virtual Controller - single-page Web MIDI editor for the Moog MIDI MuRF",
   "scripts": {
-    "test": "node tests/run.js"
+    "test": "node tests/run.js",
+    "lint": "node scripts/lint.js",
+    "check": "npm run lint && npm test"
   },
   "devDependencies": {
+    "eslint": "^9.0.0",
+    "globals": "^15.0.0",
     "playwright": "^1.40.0"
   }
 }

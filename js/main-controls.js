@@ -21,9 +21,7 @@ function initMainControls() {
     state.channel = parseInt(e.target.value, 10);
     // Also tell the MuRF via CC102
     // CC102 is special: received on any channel, value 1-16 sets channel
-    if (state.output) {
-      state.output.send([0xB0, 102, state.channel]); // send on ch1 as vehicle
-    }
+    midiSend([0xB0, 102, state.channel]); // channel 1 as the vehicle
     setStatus('MIDI channel set to ' + state.channel);
   });
 
@@ -36,7 +34,7 @@ function initMainControls() {
       if (String(v) === sl.dataset.sent) return;
       sl.dataset.sent = String(v);
       sendCC(parseInt(sl.dataset.cc, 10), v);
-      if (sl.id && typeof sendMappingFeedback === 'function') sendMappingFeedback(sl.id, v);
+      if (sl.id) sendMappingFeedback(sl.id, v);
     });
     const applyNum = () => {
       let v = parseInt(inp.value, 10);
@@ -47,7 +45,7 @@ function initMainControls() {
       if (String(v) === sl.dataset.sent) return;
       sl.dataset.sent = String(v);
       sendCC(parseInt(sl.dataset.cc, 10), v);
-      if (sl.id && typeof sendMappingFeedback === 'function') sendMappingFeedback(sl.id, v);
+      if (sl.id) sendMappingFeedback(sl.id, v);
     };
     inp.addEventListener('focus', () => inp.select());
     inp.addEventListener('change', applyNum);

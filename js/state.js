@@ -113,7 +113,6 @@ const state = {
   remoteMappings: {}
 };
 
-const SESSION_KEY = 'murf-session-v27';
 const undoStack = [];
 const redoStack = [];
 let undoLock = false;
@@ -185,23 +184,15 @@ function redo() {
 }
 
 function persistSession() {
-  try {
-    const portSel = document.getElementById('midiPort');
-    localStorage.setItem(SESSION_KEY, JSON.stringify({
-      channel: state.channel,
-      portId: portSel ? portSel.value : '',
-      visibleSteps: state.visibleSteps,
-      pattern: snapshotPattern()
-    }));
-  } catch (_) {}
+  const portSel = document.getElementById('midiPort');
+  storageWrite(SESSION_KEY, {
+    channel: state.channel,
+    portId: portSel ? portSel.value : '',
+    visibleSteps: state.visibleSteps,
+    pattern: snapshotPattern()
+  });
 }
 
 function restoreSession() {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    if (!raw) return null;
-    return JSON.parse(raw);
-  } catch (_) {
-    return null;
-  }
+  return storageRead(SESSION_KEY, null);
 }

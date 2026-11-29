@@ -419,7 +419,7 @@ function initShortcuts() {
     else if (k === 'g') {
       e.preventDefault();
       clearArmed();
-      try { document.activeElement?.blur(); } catch (err) {}
+      try { document.activeElement?.blur(); } catch (err) { /* nothing focused */ }
       if (activeTab() === 'pattern') focusGrid();
       setStatus('Focus released');
     }

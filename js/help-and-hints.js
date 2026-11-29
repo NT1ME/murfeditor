@@ -4,11 +4,11 @@
 // ---------- Boot ----------
 
 function loadDigitMapAll() {
-  try { return JSON.parse(localStorage.getItem('murf-digits') || '{}'); } catch (e) { return {}; }
+  return storageRead(DIGITS_KEY, {});
 }
 function loadDigitMap() {
   const all = loadDigitMapAll();
-  const tab = (typeof activeTab === 'function' && activeTab()) || 'pattern';
+  const tab = activeTab() || 'pattern';
   if (all[tab] && typeof all[tab] === 'object' && !Array.isArray(all[tab])) return all[tab];
   // migrate old flat map onto pattern
   if (all['1'] || all['2']) return all;
@@ -16,9 +16,9 @@ function loadDigitMap() {
 }
 function writeDigitMap(obj) {
   const all = loadDigitMapAll();
-  const tab = (typeof activeTab === 'function' && activeTab()) || 'pattern';
+  const tab = activeTab() || 'pattern';
   all[tab] = obj;
-  localStorage.setItem('murf-digits', JSON.stringify(all));
+  storageWrite(DIGITS_KEY, all);
 }
 function applyKbdHints() {
   const factory = {

@@ -66,9 +66,6 @@ function seqBandHasPulse(band, tick) {
 function seqBandBlockAt(band, tick) {
   return state.sequencer.bands[band].blocks.find(blk => tick >= blk.start && tick < blk.start + blk.len);
 }
-function seqCellOccupied(band, tick) {
-  return seqBandHasPulse(band, tick) || !!seqBandBlockAt(band, tick);
-}
 
 function seqToggleTrigger(band, col) {
   const tick = seqColToTick(col);

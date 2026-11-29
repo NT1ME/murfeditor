@@ -14,15 +14,15 @@ function showTab(name) {
   document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
   document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-' + name));
   restoreTogglesFromCcs();
-  if (typeof applyKbdHints === 'function') applyKbdHints();
+  applyKbdHints();
   if (name === 'pattern' && typeof window._fitGrid === 'function') {
     setTimeout(() => window._fitGrid(state.visibleSteps || 64), 40);
   }
-  if (name === 'playlist' && typeof refreshPlaylistMenus === 'function') refreshPlaylistMenus();
-  if (name === 'sequencer' && typeof renderSeqGrid === 'function') renderSeqGrid();
-  if (name === 'log' && typeof renderMidiLogAll === 'function') renderMidiLogAll();
-  if (name === 'midi' && typeof renderMidiTab === 'function') renderMidiTab();
-  if (typeof unstickPerfUi === 'function') unstickPerfUi();
+  if (name === 'playlist') refreshPlaylistMenus();
+  if (name === 'sequencer') renderSeqGrid();
+  if (name === 'log') renderMidiLogAll();
+  if (name === 'midi') renderMidiTab();
+  unstickPerfUi();
 }
 
 function cycleAppTab(dir) {
@@ -146,7 +146,7 @@ function focusControl(el) {
   const prev = currentFocusEl();
   if (prev && prev !== el) {
     commitIfValueBox(prev);
-    try { prev.blur(); } catch (err) {}
+    try { prev.blur(); } catch (err) { /* element removed from the DOM */ }
   }
   clearArmed();
   el.classList.add('kb-armed');

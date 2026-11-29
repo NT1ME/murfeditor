@@ -95,7 +95,7 @@ function onExternalClockMessage(portId, e) {
     // clockTick() on either clock path, and the Playlist/clips/playhead
     // are timed around that (their first tick is tick 1), so only the
     // Sequencer - which places content at tick 0 - gets it here too.
-    if (typeof seqOnTick === 'function') seqOnTick();
+    seqOnTick();
   } else if (status === 0xFB) {
     clockPlay(false, { skipArm: !c.relayToOutput });
   } else if (status === 0xFC) {

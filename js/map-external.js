@@ -8,9 +8,6 @@
 // action buttons), regardless of which app tab is on screen - the target
 // elements always exist in the DOM, tabs only hide them with CSS. Learned
 // mappings and port roles persist across reloads.
-const MIDI_ROLES_KEY = 'murf-midi-roles-v1';
-const REMOTE_MAP_KEY = 'murf-remote-map-v1';
-const MIDI_MAP_LIBRARY_KEY = 'murf-midi-map-library-v1';
 const attachedInputIds = new Set();
 const remoteEdgeState = {}; // key -> last received value, for rising-edge detection on plain action buttons
 // While applyRemoteMapping fires a real el.click() to reuse a button's
@@ -22,39 +19,28 @@ const remoteEdgeState = {}; // key -> last received value, for rising-edge detec
 let suppressMapExternalIntercept = false;
 
 function saveMidiRoles() {
-  try {
-    localStorage.setItem(MIDI_ROLES_KEY, JSON.stringify({
-      input: state.midiInputRoles,
-      output: state.midiOutputRoles
-    }));
-  } catch (_) {}
+  storageWrite(MIDI_ROLES_KEY, { input: state.midiInputRoles, output: state.midiOutputRoles });
 }
 function loadMidiRoles() {
-  try {
-    const raw = localStorage.getItem(MIDI_ROLES_KEY);
-    if (!raw) return;
-    const parsed = JSON.parse(raw);
-    state.midiInputRoles = parsed.input || {};
-    state.midiOutputRoles = parsed.output || {};
-  } catch (_) {}
+  const parsed = storageRead(MIDI_ROLES_KEY, null);
+  if (!parsed) return;
+  state.midiInputRoles = parsed.input || {};
+  state.midiOutputRoles = parsed.output || {};
 }
 function saveRemoteMappings() {
-  try { localStorage.setItem(REMOTE_MAP_KEY, JSON.stringify(state.remoteMappings)); } catch (_) {}
+  storageWrite(REMOTE_MAP_KEY, state.remoteMappings);
 }
 function loadRemoteMappings() {
-  try {
-    const raw = localStorage.getItem(REMOTE_MAP_KEY);
-    if (raw) state.remoteMappings = JSON.parse(raw) || {};
-  } catch (_) { state.remoteMappings = {}; }
+  state.remoteMappings = storageRead(REMOTE_MAP_KEY, {});
 }
 // Named, standalone mapping presets - separate from the single "current"
 // mapping table above, so a controller's whole knob/button layout can be
 // saved, exported, and reloaded independent of any particular project.
 function loadMidiMapLibrary() {
-  try { return JSON.parse(localStorage.getItem(MIDI_MAP_LIBRARY_KEY) || '{}'); } catch (_) { return {}; }
+  return storageRead(MIDI_MAP_LIBRARY_KEY, {});
 }
 function writeMidiMapLibrary(lib) {
-  try { localStorage.setItem(MIDI_MAP_LIBRARY_KEY, JSON.stringify(lib)); } catch (_) {}
+  storageWrite(MIDI_MAP_LIBRARY_KEY, lib);
 }
 function refreshMidiMapLibrarySelect() {
   const sel = document.getElementById('midiMapLibrary');
@@ -286,7 +272,7 @@ function sendMappingFeedback(controlId, value) {
     const out = state.midiAccess.outputs.get(outputId);
     if (!out) continue;
     const statusByte = (m.type === 'cc' ? 0xB0 : 0x90) | ((m.channel - 1) & 0x0F);
-    try { out.send([statusByte, m.number, Math.max(0, Math.min(127, value | 0))]); } catch (_) {}
+    try { out.send([statusByte, m.number, Math.max(0, Math.min(127, value | 0))]); } catch (e) { console.warn('Could not send mapping feedback', e); }
   }
 }
 

@@ -69,7 +69,10 @@ function flashMidi() {
   setTimeout(() => led.classList.remove('flash'), 120);
 }
 
-function midiSend(bytes, timestamp) {
+// The one place anything is sent to the selected output. Handles a stalled
+// port, the activity LED and the Log tab. `quiet` skips the LED and log for
+// high-rate traffic (clock ticks, panic) that would only be noise.
+function midiSend(bytes, timestamp, quiet) {
   if (!state.output) return false;
   let ok = false;
   try {
@@ -79,6 +82,6 @@ function midiSend(bytes, timestamp) {
   } catch (e) {
     setStatus('MIDI port stalled — pick the port again');
   }
-  if (ok) { flashMidi(); logMidiOut(bytes); }
+  if (ok && !quiet) { flashMidi(); logMidiOut(bytes); }
   return ok;
 }

@@ -46,7 +46,7 @@ function resetTransportAndState() {
     state.playlist.clipIndex = 0;
     state.playlist.armedRow = null;
   }
-  if (state.sequencer && typeof seqStopSilent === 'function') seqStopSilent();
+  if (state.sequencer) seqStopSilent();
 }
 function resetAll() {
   // No Program Change, ever - this is the general-purpose kill switch,
@@ -61,13 +61,13 @@ function resetAll() {
   setStatus('Reset all');
   updatePlayheads();
   updateClockReadout();
-  if (typeof updateChainChrome === 'function') updateChainChrome();
+  updateChainChrome();
 }
 function resetLists() {
   resetTransportAndState();
   let parkingChain = false;
   if (state.playlist && state.playlist.setChain && state.playlist.rowCount) {
-    const slot = (typeof rowDestSlot === 'function') ? rowDestSlot(0) : null;
+    const slot = rowDestSlot(0);
     if (slot != null) {
       parkingChain = true;
       // midiPanic() just scheduled 73 note-offs spaced 2ms apart (~146ms)
@@ -91,7 +91,7 @@ function resetLists() {
   setStatus('Lists reset — clock stopped');
   updatePlayheads();
   updateClockReadout();
-  if (typeof updateChainChrome === 'function') updateChainChrome();
+  updateChainChrome();
 }
 function unstickPerfUi() {
   if (typeof perfHeld !== 'undefined') perfHeld.clear();
@@ -144,30 +144,23 @@ function setFollow(on) {
 }
 function sendNoteOn(note, vel = 100, timestamp) {
   if (state.clock && state.clock.recording) recordEvent({ kind: 'on', note: note & 0x7F, vel: vel & 0x7F });
-  if (!state.output) return;
-  if (timestamp != null) state.output.send([0x90 | midiChannelByte(), note & 0x7F, vel & 0x7F], timestamp);
-  else state.output.send([0x90 | midiChannelByte(), note & 0x7F, vel & 0x7F]);
-  flashMidi();
+  midiSend([0x90 | midiChannelByte(), note & 0x7F, vel & 0x7F], timestamp);
 }
 
 function sendNoteOff(note, timestamp) {
   if (state.clock && state.clock.recording) recordEvent({ kind: 'off', note: note & 0x7F });
-  if (!state.output) return;
-  if (timestamp != null) state.output.send([0x80 | midiChannelByte(), note & 0x7F, 0], timestamp);
-  else state.output.send([0x80 | midiChannelByte(), note & 0x7F, 0]);
+  midiSend([0x80 | midiChannelByte(), note & 0x7F, 0], timestamp);
 }
 function midiPanic() {
   if (state.output) {
     const ch = midiChannelByte();
     const t0 = performance.now();
     for (let n = 36; n <= 108; n++) {
-      try { state.output.send([0x80 | ch, n, 0], t0 + (n - 36) * 2); } catch (e) {}
+      midiSend([0x80 | ch, n, 0], t0 + (n - 36) * 2, true);
     }
   }
-  try {
-    if (typeof perfHeld !== 'undefined') perfHeld.clear();
-    if (typeof perfLatched !== 'undefined') perfLatched.clear();
-  } catch (e) {}
+  perfHeld.clear();
+  perfLatched.clear();
   document.querySelectorAll('#keyboard .key.active, #view-stack .key.active').forEach(el => el.classList.remove('active'));
 }
 

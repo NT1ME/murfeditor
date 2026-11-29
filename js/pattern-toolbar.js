@@ -301,18 +301,12 @@ function initPatternToolbar() {
     if (state.selectedBands && state.selectedBands.length) return state.selectedBands.slice();
     return [state.focusedBand ?? 0];
   }
-  function loadRowLib() {
-    try { return JSON.parse(localStorage.getItem('murf-rows') || '{}'); } catch (e) { return {}; }
-  }
-  function writeRowLib(obj) {
-    localStorage.setItem('murf-rows', JSON.stringify(obj));
-  }
   window._refreshRowSelect = refreshRowSelect;
   function refreshRowSelect() {
     const sel = document.getElementById('rowLibrary');
     if (!sel) return;
     const keep = sel.value;
-    const lib = loadRowLib();
+    const lib = loadRows();
     const names = Object.keys(lib).sort();
     sel.innerHTML = '<option value="">— rows —</option>';
     names.forEach(n => {
@@ -360,9 +354,9 @@ function initPatternToolbar() {
     const i = state.focusedBand ?? 0;
     const band = state.pattern.bands[i];
     openNameModal('row-' + (i + 1), (name) => {
-      const lib = loadRowLib();
+      const lib = loadRows();
       lib[name] = { length: band.length, steps: [...band.steps].sort((a,b)=>a-b) };
-      writeRowLib(lib);
+      writeRows(lib);
       refreshRowSelect();
       document.getElementById('rowLibrary').value = name;
       setStatus('Saved row ' + (i + 1) + ' as ' + name);
@@ -371,7 +365,7 @@ function initPatternToolbar() {
   document.getElementById('btnLoadRow').addEventListener('click', () => {
     flashBtn('btnLoadRow');
     const name = document.getElementById('rowLibrary').value;
-    const item = name && loadRowLib()[name];
+    const item = name && loadRows()[name];
     if (!item) { setStatus('Pick a saved row'); return; }
     pushUndo();
     selectedBandIdx().forEach(i => {
@@ -389,9 +383,9 @@ function initPatternToolbar() {
     const name = document.getElementById('rowLibrary').value;
     if (!name) { setStatus('Pick a saved row'); return; }
     openConfirm('Delete saved row “' + name + '”?', () => {
-      const lib = loadRowLib();
+      const lib = loadRows();
       delete lib[name];
-      writeRowLib(lib);
+      writeRows(lib);
       refreshRowSelect();
       setStatus('Deleted row ' + name);
     });
@@ -551,48 +545,6 @@ function initPatternToolbar() {
     document.getElementById('btnImportSyx')?.classList.add('pressed');
     setTimeout(() => document.getElementById('btnImportSyx')?.classList.remove('pressed'), 220);
     await ingestSyxFiles(e.target.files);
-    e.target.value = '';
-    return;
-
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    let lastOk = 0;
-    for (const file of files) {
-    const buf = await file.arrayBuffer();
-    const bytes = new Uint8Array(buf);
-    // Very basic import: look for F0 04 0A 05 ... F7
-    let start = -1;
-    for (let i = 0; i < bytes.length - 5; i++) {
-      if (bytes[i] === 0xF0 && bytes[i + 1] === 0x04 && bytes[i + 2] === 0x0A && bytes[i + 3] === 0x05) {
-        start = i;
-        break;
-      }
-    }
-    if (start < 0) {
-      setStatus('No MuRF pattern SysEx found in ' + file.name);
-      continue;
-    }
-    let end = start + 4;
-    while (end < bytes.length && bytes[end] !== 0xF7) end++;
-    if (bytes[end] !== 0xF7) {
-      setStatus('Incomplete SysEx in ' + file.name);
-      continue;
-    }
-    const payloadBytes = bytes.slice(start + 4, end);
-    if (payloadBytes.length !== 262) {
-      setStatus('Unexpected payload length in ' + file.name + ': ' + payloadBytes.length);
-      continue;
-    }
-    const payload = String.fromCharCode(...payloadBytes);
-    const slotHex = payload.slice(4, 6);
-    const slot = parseInt(slotHex, 16) || 0;
-    const frame = bytes.slice(start, end + 1);
-    const name = file.name.replace(/\.(syx|txt)$/i, '') || ('pattern-' + slot);
-    saveLibraryDump(name, frame, slot);
-    lastOk++;
-    }
-    refreshLibrarySelect();
-    setStatus(lastOk ? ('Imported ' + lastOk + ' pattern(s) into library') : 'Import failed');
     e.target.value = '';
   });
 }

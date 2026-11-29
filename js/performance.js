@@ -120,12 +120,12 @@ function initKeyboard() {
     if (!key) return;
     const note = parseInt(key.dataset.note, 10);
     if (isMono()) {
-      try { kb.setPointerCapture(e.pointerId); } catch (_) {}
+      try { kb.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone; harmless */ }
       monoNoteOn(note, e.pointerId);
     } else {
       if (slidePointerId !== null) return;
       slidePointerId = e.pointerId;
-      try { kb.setPointerCapture(e.pointerId); } catch (_) {}
+      try { kb.setPointerCapture(e.pointerId); } catch (_) { /* pointer already gone; harmless */ }
       simpleNoteOn(note);
     }
   });
@@ -154,7 +154,7 @@ function initKeyboard() {
       simpleNoteOff();
       slidePointerId = null;
     }
-    try { kb.releasePointerCapture(e.pointerId); } catch (_) {}
+    try { kb.releasePointerCapture(e.pointerId); } catch (_) { /* capture already released */ }
   };
   kb.addEventListener('pointerup', endPointer);
   kb.addEventListener('pointercancel', endPointer);
@@ -191,25 +191,6 @@ const PERF_KEY_ROWS = {
   sustained: 'asdfghjk'
 };
 const perfHeld = new Map();
-
-function perfNoteForKey(k) {
-  const tab = activeTab();
-  if (tab === 'keyboard') {
-    if (state.perfMode === 'step') return k === 'a' ? 108 : null;
-    const row = PERF_KEY_ROWS[state.perfMode];
-    if (!row) return null;
-    const idx = row.indexOf(k);
-    if (idx < 0) return null;
-    return (NOTE_MAPS[state.perfMode] || [])[idx];
-  }
-  if (tab === 'stack') {
-    for (const mode of ['mute', 'triggered', 'sustained']) {
-      const idx = PERF_KEY_ROWS[mode].indexOf(k);
-      if (idx >= 0) return { note: NOTE_MAPS[mode][idx], mode, idx };
-    }
-  }
-  return null;
-}
 
 function initStack() {
   function paint(id, mode) {

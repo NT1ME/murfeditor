@@ -151,7 +151,7 @@ function applyDivision() {
   updateClockReadout();
   if (state.follow) updatePlayheads();
   releaseAllLatched();
-  if (typeof unstickPerfUi === 'function') unstickPerfUi();
+  unstickPerfUi();
 }
 // A Division set from outside (Map External) isn't always safe to send
 // the moment it arrives: CC9 only acts as a divider once real clock
@@ -284,8 +284,8 @@ function clockTick() {
       setStatus('Fixed take ended — Halt');
     } else if (c.tick > 24 * 24 * 64) punchOut();
   }
-  if (typeof playlistOnTick === 'function') playlistOnTick();
-  if (typeof seqOnTick === 'function') seqOnTick();
+  playlistOnTick();
+  seqOnTick();
 }
 function lightPerfNote(note, on) {
   document.querySelectorAll('.key[data-note="' + note + '"]').forEach(el => {
@@ -294,11 +294,11 @@ function lightPerfNote(note, on) {
 }
 function playClipEvent(ev) {
   if (ev.kind === 'on') {
-    if (state.output) state.output.send([0x90 | midiChannelByte(), ev.note, ev.vel || 100]);
+    midiSend([0x90 | midiChannelByte(), ev.note, ev.vel || 100]);
     lightPerfNote(ev.note, true);
   }
   else if (ev.kind === 'off') {
-    if (state.output) state.output.send([0x80 | midiChannelByte(), ev.note, 0]);
+    midiSend([0x80 | midiChannelByte(), ev.note, 0]);
     lightPerfNote(ev.note, false);
   }
   else if (ev.kind === 'start') { if ((ev.t || 0) !== 0) { sendRT(0xFA); releaseAllLatched(); } }
@@ -338,7 +338,7 @@ function sendClockAt(when) {
   // tick with no equivalent of its own. Same risk either way: an F8
   // landing mid-dump can corrupt it and wedge the MuRF's receiver.
   if (performance.now() < (state.clock.sysexBusyUntil || 0)) return;
-  if (state.output) { try { state.output.send([0xF8], when); } catch (e) {} }
+  midiSend([0xF8], when, true);
 }
 function startTimer() {
   stopTimer();
@@ -420,7 +420,7 @@ function clockPlay(fromStart, opts) {
   startTimer();
   updateClockReadout();
   setStatus(fromStart ? 'Play' : 'Continue');
-  if (typeof playlistOnPlay === 'function') playlistOnPlay(fromStart);
+  playlistOnPlay(fromStart);
 }
 function startClipPlayback() {
   const c = state.clock;
@@ -451,8 +451,8 @@ function clockStopDevice() {
     state.playlist.running = false;
     state.playlist.clipRunning = false;
   }
-  if (state.sequencer && typeof seqStopSilent === 'function') seqStopSilent();
-  if (typeof releaseClipHeld === 'function') releaseClipHeld();
+  if (state.sequencer) seqStopSilent();
+  releaseClipHeld();
 }
 function punchOut() {
   const c = state.clock;
@@ -463,10 +463,10 @@ function punchOut() {
   setStatus('Take in memory — Save take on Clips tab (' + c.clip.events.length + ' events)');
 }
 function loadClockClips() {
-  try { state.clock.clips = JSON.parse(localStorage.getItem('murf-clips') || '{}'); } catch (e) { state.clock.clips = {}; }
+  state.clock.clips = storageRead(CLIPS_KEY, {});
 }
 function writeClockClips() {
-  localStorage.setItem('murf-clips', JSON.stringify(state.clock.clips));
+  storageWrite(CLIPS_KEY, state.clock.clips);
 }
 function refreshClipSelect() {
   const sel = document.getElementById('clipSelect');
@@ -600,7 +600,6 @@ function initClock() {
   });
 
   function collectProject() {
-    const p = state.playlist || {};
     return {
       v: 2,
       pattern: {
@@ -619,10 +618,10 @@ function initClock() {
       clipBars: state.clock.clipBars || 0,
       clips: state.clock.clips,
       clipName: document.getElementById('clipSelect')?.value || '',
-      library: JSON.parse(localStorage.getItem('murf-pattern-library') || '{}'),
-      rows: JSON.parse(localStorage.getItem('murf-rows') || '{}'),
-      lists: (typeof loadListLibrary === 'function') ? loadListLibrary() : {},
-      playlist: (typeof snapshotPlaylist === 'function') ? snapshotPlaylist() : null,
+      library: loadLibrary(),
+      rows: loadRows(),
+      lists: loadListLibrary(),
+      playlist: snapshotPlaylist(),
       digits: loadDigitMap(),
       divBank: state.clock.bank || 0,
       customDivs: (state.clock.customDivs || defaultCustomDivs()).slice(),
@@ -657,9 +656,7 @@ function initClock() {
     try { if (p.library) writeLibrary(mergeNamed(loadLibrary(), p.library, tally)); } catch (e) { errs.push('library'); }
     try {
       if (p.rows) {
-        let cur = {};
-        try { cur = JSON.parse(localStorage.getItem('murf-rows') || '{}'); } catch (e) {}
-        localStorage.setItem('murf-rows', JSON.stringify(mergeNamed(cur, p.rows, tally)));
+        writeRows(mergeNamed(loadRows(), p.rows, tally));
       }
     } catch (e) { errs.push('rows'); }
     try { if (p.digits) { writeDigitMap(Object.assign({}, loadDigitMap(), p.digits)); applyKbdHints(); } } catch (e) { errs.push('digits'); }
@@ -693,16 +690,16 @@ function initClock() {
       if (p.visibleSteps) state.visibleSteps = p.visibleSteps;
     } catch (e) { errs.push('ui'); }
     try {
-      if (p.lists && typeof writeListLibrary === 'function') writeListLibrary(mergeNamed(loadListLibrary(), p.lists, tally));
-      if (p.playlist && typeof applyPlaylistSnap === 'function') applyPlaylistSnap(p.playlist);
+      if (p.lists) writeListLibrary(mergeNamed(loadListLibrary(), p.lists, tally));
+      if (p.playlist) applyPlaylistSnap(p.playlist);
       if (state.playlist) {
         state.playlist.mode = 'dump';
         state.playlist.setChain = false;
         state.playlist.running = false;
         state.playlist.clipRunning = false;
       }
-      if (typeof refreshPlListSelect === 'function') refreshPlListSelect();
-      if (typeof renderPlaylist === 'function') renderPlaylist();
+      refreshPlListSelect();
+      renderPlaylist();
     } catch (e) { errs.push('playlist'); }
     state.clock.running = false; state.clock.recording = false; state.clock.recArm = false; state.clock.armed = false;
     // relayToOutput arms CC89 and the Relay button's visible "on" state
@@ -720,14 +717,14 @@ function initClock() {
       state.playlist.patternTick = 0;
       state.playlist.clipTick = 0;
     }
-    if (state.sequencer && typeof seqStopSilent === 'function') seqStopSilent();
+    if (state.sequencer) seqStopSilent();
     stopTimer();
     persistSession();
     buildGrid();
     try { refreshLibrarySelect(); } catch (e) { errs.push('library-list'); }
     try { if (typeof window._refreshRowSelect === 'function') window._refreshRowSelect(); } catch (e) { errs.push('rows-list'); }
     updateClockReadout();
-    if (typeof updateChainChrome === 'function') updateChainChrome();
+    updateChainChrome();
     setStatus(errs.length ? ('Project loaded with errors: ' + errs.join(', '))
       : 'Project loaded — merged with your saved items, nothing sent'
         + (tally.n ? ' (' + tally.n + ' of yours kept as "(before load)")' : ''));

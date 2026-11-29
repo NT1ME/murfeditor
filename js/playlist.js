@@ -1,10 +1,9 @@
 // Playlist, chains, clip rows and SysEx dump queue.
 // (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
-const PLAYLIST_KEY = 'murf-playlist-library';
 const LEGAL_SLOTS = [2,3,4,5,6,7,8,9,10,11,12,14,15,16,17,18,19,20,21,22,23,24];
 function emptyPlRow(_unused, i) {
-  const slot = (typeof i === 'number' && typeof chainSlotForRow === 'function') ? chainSlotForRow(i) : 12;
+  const slot = (typeof i === 'number') ? chainSlotForRow(i) : 12;
   return { type: 'pattern', patternName: '', slot: slot, bars: 4 };
 }
 function emptyClipRow() {
@@ -19,10 +18,10 @@ function ensurePlRows() {
   if (p.clipCount == null) p.clipCount = 0;
 }
 function loadListLibrary() {
-  try { return JSON.parse(localStorage.getItem(PLAYLIST_KEY) || '{}'); } catch (_) { return {}; }
+  return storageRead(PLAYLIST_KEY, {});
 }
 function writeListLibrary(lib) {
-  localStorage.setItem(PLAYLIST_KEY, JSON.stringify(lib));
+  storageWrite(PLAYLIST_KEY, lib);
 }
 function longestFromHex(hex) {
   try {
@@ -54,19 +53,6 @@ function dumpNameToSlot(name, slot) {
   const bytes = sysexForName(name, slot);
   if (!bytes) { setStatus('No pattern: ' + name); return false; }
   sendSysex(bytes);
-  return true;
-}
-function dumpBlankToSlot(slot) {
-  const nn = Number(slot).toString(16).toUpperCase().padStart(2, '0');
-  let payload = '0081' + nn;
-  const lfoHex = '00';
-  for (let i = 0; i < 8; i++) {
-    payload += '0'.repeat(28) + '08' + lfoHex;
-  }
-  const msg = [0xF0, 0x04, 0x0A, 0x05];
-  for (let i = 0; i < payload.length; i++) msg.push(payload.charCodeAt(i));
-  msg.push(0xF7);
-  sendSysex(new Uint8Array(msg));
   return true;
 }
 function blankDumpBytes(slot) {
@@ -181,12 +167,6 @@ function rowAtLocalTick(rows, count, t, barsKey) {
   }
   return { i: idx, start: acc, row: rows[idx], len: 96 };
 }
-function rowStartTick(idx) {
-  const p = state.playlist;
-  let t = 0;
-  for (let i = 0; i < idx && i < p.rowCount; i++) t += Math.max(1, p.rows[i].bars || 4) * 96;
-  return t;
-}
 function fillSlotSelect(sel, value) {
   if (!sel) return;
   const cur = String(value || sel.value || 12);
@@ -200,8 +180,8 @@ function fillSlotSelect(sel, value) {
   sel.value = LEGAL_SLOTS.includes(+cur) ? cur : '12';
 }
 function refreshPlaylistMenus() {
-  if (typeof renderPlaylist === 'function') renderPlaylist();
-  if (typeof refreshPlListSelect === 'function') refreshPlListSelect();
+  renderPlaylist();
+  refreshPlListSelect();
 }
 function fillPatternSelect(sel, value) {
   if (!sel) return;
@@ -574,29 +554,6 @@ function enterPlaylistRow(idx, timestamp) {
     setStatus('Chain → slot ' + slot + (row.type === 'rest' ? ' · blank' : (row.patternName ? ' · ' + row.patternName : '')));
   }
 }
-function preloadNextRow(idx) {
-  return;
-}
-function finishPlaylist() {
-  const p = state.playlist;
-  if (p.playMode === 'loop') {
-    state.clock.tick = 0;
-    p.rowIndex = 0;
-    p.preloaded = false;
-    enterPlaylistRow(0);
-    preloadNextRow(0);
-    return;
-  }
-  p.running = false;
-  if (p.playMode === 'halt') {
-    haltPattern();
-    clockStopDevice();
-    setStatus('Chain ended — Halt');
-  } else {
-    setStatus('Chain ended — last pattern keeps playing');
-  }
-  updateChainChrome();
-}
 function playlistRowsReady() {
   const p = state.playlist;
   for (let i = 0; i < p.rowCount; i++) {
@@ -762,7 +719,7 @@ function dropChain(reason) {
   p.setChain = false;
   p.running = false;
   p.primedSlot = null;
-  if (typeof updateChainChrome === 'function') updateChainChrome();
+  updateChainChrome();
   setStatus(was ? ('Chain dropped — ' + reason) : reason);
 }
 function playlistOnPlay(fromStart) {
@@ -882,8 +839,7 @@ function applyPlaylistSnap(snap) {
   p.clipArmed = snap.clipArmed !== false;
   if (snap.clips) {
     state.clock.clips = Object.assign({}, state.clock.clips || {}, snap.clips);
-    if (typeof refreshClipSelect === 'function') refreshClipSelect();
-    else if (typeof writeClockClips === 'function') writeClockClips();
+    refreshClipSelect();
   }
   p.setChain = false;
   if (snap.patterns) {
