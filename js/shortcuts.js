@@ -1,0 +1,536 @@
+// Global keyboard shortcuts.
+// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
+
+function initShortcuts() {
+  function isTextEntry(el) {
+    if (!el) return false;
+    const tag = el.tagName || '';
+    const ttype = el.type || '';
+    return tag === 'TEXTAREA' || (tag === 'INPUT' && (ttype === 'text' || ttype === 'search' || ttype === 'number' || el.id === 'nameModalInput'));
+  }
+  document.addEventListener('keydown', (e) => {
+    if (e.target && e.target.id === 'divSelect' && e.key.startsWith('Arrow')) {
+      e.preventDefault();
+      const sel = e.target;
+      const n = CLOCK_DIVS.length;
+      let i = parseInt(sel.value, 10) || 0;
+      i = (e.key === 'ArrowDown' || e.key === 'ArrowRight') ? Math.min(n - 1, i + 1) : Math.max(0, i - 1);
+      sel.value = String(i);
+      state.clock.div = i;
+      applyDivision();
+      return;
+    }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && e.shiftKey && !isTextEntry(e.target)) {
+      e.preventDefault();
+      document.getElementById('btnPlayClip')?.click();
+      return;
+    }
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !isTextEntry(e.target)) {
+      e.preventDefault();
+      clockPlay(false);
+      return;
+    }
+    if (e.key === 'Enter' && e.shiftKey && !isTextEntry(e.target)) {
+      e.preventDefault();
+      clockPlay(true);
+      return;
+    }
+    if (e.code === 'Space' && e.altKey && !isTextEntry(e.target)) {
+      e.preventDefault();
+      pauseAll();
+      return;
+    }
+    if (e.code === 'Space' && e.shiftKey && !isTextEntry(e.target)) {
+      e.preventDefault();
+      clockStopDevice();
+      return;
+    }
+    if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyZ' && !isTextEntry(e.target)) {
+      e.preventDefault();
+      resetAll();
+      return;
+    }
+    if (e.altKey && !e.metaKey && !e.ctrlKey && e.code === 'KeyX' && !isTextEntry(e.target)) {
+      e.preventDefault();
+      resetLists();
+      return;
+    }
+    if ((e.key === '\\' || e.code === 'Backslash') && !isTextEntry(e.target)) {
+      e.preventDefault();
+      punchOut();
+      return;
+    }
+    if (e.altKey && !e.metaKey && !e.ctrlKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight') && activeTab() === 'sequencer' && !isTextEntry(e.target)) {
+      e.preventDefault();
+      seqResizeFocusedBlock(e.key === 'ArrowRight' ? 1 : -1);
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === 'b' || e.key === 'B') && !isTextEntry(e.target)) {
+      e.preventDefault();
+      cycleDivBank();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && /^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      const slot = e.key === '0' ? 9 : (parseInt(e.key, 10) - 1);
+      if (state.mapMode) mapCustomSlot(slot);
+      else jumpBankSlot(slot);
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && (e.code === 'BracketLeft' || e.code === 'BracketRight' || e.key === '[' || e.key === ']')) {
+      e.preventDefault();
+      bumpBpm((e.code === 'BracketRight' || e.key === ']') ? 1 : -1);
+      return;
+    }
+    if (isTextEntry(e.target) && e.key !== 'Tab' && !(e.metaKey || e.ctrlKey)) return;
+    if (state.mapMode && /^[0-9]$/.test(e.key)) {
+      e.preventDefault();
+      if (state.mapTarget) {
+        const map = loadDigitMap();
+        map[e.key] = state.mapTarget;
+        writeDigitMap(map);
+        applyKbdHints();
+        setStatus('Digit ' + e.key + ' → ' + state.mapTarget);
+        state.mapTarget = null;
+        document.querySelectorAll('button.map-pick').forEach(b => b.classList.remove('map-pick'));
+      }
+      return;
+    }
+    if (!e.metaKey && !e.ctrlKey && !e.altKey && /^[0-9]$/.test(e.key)) {
+      const tab = activeTab();
+      if (tab === 'stack' || tab === 'keyboard') { /* digits are notes / unused */ }
+      else {
+        const id = loadDigitMap()[e.key];
+        if (id) {
+          e.preventDefault();
+          document.getElementById(id)?.click();
+          return;
+        }
+      }
+    }
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z')) {
+      e.preventDefault();
+      if (e.shiftKey) {
+        flashBtn('btnRedo');
+        redo();
+      } else {
+        flashBtn('btnUndo');
+        undo();
+      }
+      return;
+    }
+    if (e.key === '`' || e.code === 'Backquote') {
+      e.preventDefault();
+      cycleAppTab(e.shiftKey ? -1 : 1);
+      clearArmed();
+      return;
+    }
+    if (e.key === 'g' || e.key === 'G') {
+      if (e.metaKey || e.ctrlKey || e.altKey) { /* fall through */ }
+      else {
+        e.preventDefault();
+        const cur = currentFocusEl();
+        if (cur && cur.id && cur.id !== 'patternGrid') state.lastTabId = cur.id;
+        else if (cur && cur.dataset && cur.dataset.band != null) state.lastTabId = 'bandlen-' + cur.dataset.band;
+        else if (cur && cur.dataset && cur.dataset.len) state.lastTabId = 'btnSet' + cur.dataset.len;
+        else if (cur && cur.dataset && cur.dataset.fit) state.lastTabId = 'btnFit' + cur.dataset.fit;
+        commitIfValueBox(cur);
+        focusGrid();
+        return;
+      }
+    }
+    if (e.key === 'Tab') {
+      e.preventDefault();
+      if (e.ctrlKey || e.metaKey) {
+        cycleAppTab(e.shiftKey ? -1 : 1);
+        clearArmed();
+        return;
+      }
+      if (e.altKey) {
+        const secs = pageSections();
+        if (!secs.length) return;
+        let si = secs.findIndex(s => resolveEls(s).includes(currentFocusEl()));
+        if (si < 0) si = e.shiftKey ? 0 : -1;
+        si = (si + (e.shiftKey ? -1 : 1) + secs.length) % secs.length;
+        focusControl(resolveEls(secs[si])[0]);
+        return;
+      }
+      const cur = currentFocusEl();
+      const onGrid = !cur || cur === document.body || cur.id === 'patternGrid' || cur.id === 'app';
+      if (onGrid && state.lastTabId) {
+        let resume = document.getElementById(state.lastTabId);
+        if (!resume && String(state.lastTabId).startsWith('bandlen-')) {
+          resume = document.querySelector('#bandMeta input[data-band="' + state.lastTabId.split('-')[1] + '"]');
+        }
+        if (resume) { focusControl(resume); return; }
+      }
+      if (cur && cur.closest && cur.closest('#bandMeta') && cur.dataset.band != null) {
+        const b = parseInt(cur.dataset.band, 10);
+        commitIfValueBox(cur);
+        renderGridCells();
+        const leaving = (!e.shiftKey && b === 7) || (e.shiftKey && b === 0);
+        if (leaving) {
+          const list = flattenFocus();
+          const i = list.indexOf(cur);
+          const next = list[(i < 0 ? 0 : i + (e.shiftKey ? -1 : 1) + list.length) % list.length];
+          focusControl(next);
+          return;
+        }
+        const nextB = e.shiftKey ? b - 1 : b + 1;
+        const fresh = document.querySelector('#bandMeta input[data-band="' + nextB + '"]');
+        if (fresh) {
+          fresh.focus();
+          fresh.select();
+          state.armedEl = fresh;
+          document.querySelectorAll('.kb-armed').forEach(n => n.classList.remove('kb-armed'));
+          fresh.classList.add('kb-armed');
+        }
+        return;
+      }
+      const list = flattenFocus();
+      if (!list.length) return;
+      const i = list.indexOf(cur);
+      const next = list[(i < 0 ? 0 : i + (e.shiftKey ? -1 : 1) + list.length) % list.length];
+      focusControl(next);
+      return;
+    }
+    if (state.armedEl && state.armedEl.tagName === 'SELECT' &&
+        (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      const sel = state.armedEl;
+      const d = (e.key === 'ArrowUp' || e.key === 'ArrowLeft') ? -1 : 1;
+      const n = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + d));
+      if (n !== sel.selectedIndex) {
+        sel.selectedIndex = n;
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      return;
+    }
+    const enterEl = e.target;
+    const importEnter = enterEl && (enterEl.id === 'btnImportSyx' || enterEl.id === 'importSyx' || enterEl.closest?.('#btnImportSyx'));
+    if (importEnter && (e.key === 'Enter' || e.key === 'Return')) {
+      document.getElementById('btnImportSyx')?.classList.add('pressed');
+      setTimeout(() => document.getElementById('btnImportSyx')?.classList.remove('pressed'), 220);
+      return;
+    }
+    if (state.armedEl && e.key === 'Enter' && state.armedEl.tagName !== 'INPUT') {
+      e.preventDefault();
+      state.armedEl.click();
+      return;
+    }
+
+    const tag = (e.target && e.target.tagName) || '';
+    const ttype = (e.target && e.target.type) || '';
+    const textField = tag === 'TEXTAREA' || (tag === 'INPUT' && (ttype === 'text' || ttype === 'search' || e.target.id === 'nameModalInput'));
+    if (textField) return;
+    const typingKey = e.key === 'Backspace' || e.key === 'Delete' || e.key === 'Enter' ||
+      e.key.startsWith('Arrow') || e.key === '.' || /^[0-9]$/.test(e.key);
+    if (tag === 'INPUT' && typingKey) return;
+    const k = e.key.toLowerCase();
+    if ((e.metaKey || e.ctrlKey) && k === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) redo(); else undo();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && k === 'x') {
+      e.preventDefault();
+      if (activeTab() === 'clock') document.getElementById('btnDeleteClip')?.click();
+      else if (activeTab() === 'playlist') document.getElementById('btnPlDeleteList')?.click();
+      else document.getElementById('btnClearAll')?.click();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && k === 's') {
+      e.preventDefault();
+      if (e.shiftKey) { document.getElementById('btnSaveProject')?.click(); return; }
+      if (activeTab() === 'clock') document.getElementById('btnSaveClip')?.click();
+      else if (activeTab() === 'playlist') document.getElementById('btnPlSaveList')?.click();
+      else document.getElementById('btnSaveLibrary')?.click();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && k === 'o') {
+      e.preventDefault();
+      if (e.shiftKey) { document.getElementById('btnOpenProject')?.click(); return; }
+      if (activeTab() === 'clock') document.getElementById('btnLoadClip')?.click();
+      else if (activeTab() === 'playlist') document.getElementById('btnPlLoadList')?.click();
+      else document.getElementById('btnLoadLibrary')?.click();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && (e.key === ',' || e.key === '.')) {
+      e.preventDefault();
+      const sel = document.getElementById('divSelect');
+      if (sel && sel.options.length) {
+        const d = e.key === ',' ? -1 : 1;
+        const n = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + d));
+        if (n !== sel.selectedIndex) {
+          sel.selectedIndex = n;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        focusControl(sel);
+      }
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && k === 'o') {
+      e.preventDefault();
+      if (activeTab() === 'clock') {
+        if (e.shiftKey) document.getElementById('btnOpenProject')?.click();
+        else document.getElementById('btnLoadClip')?.click();
+      } else document.getElementById('btnLoadLibrary')?.click();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && (k === 'i' || e.code === 'KeyI')) {
+      e.preventDefault();
+      if (e.shiftKey) document.getElementById('btnInvertSel')?.click();
+      else {
+        document.getElementById('btnInitPattern')?.click();
+        flashBtn('btnInitPattern');
+      }
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && (k === 'f' || e.code === 'KeyF')) {
+      e.preventDefault();
+      if (e.shiftKey) document.getElementById('btnFlipSel')?.click();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && k === 'a') {
+      e.preventDefault();
+      document.getElementById('btnSelectAllBands')?.click();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && k === 'c') {
+      e.preventDefault();
+      if (e.shiftKey) document.getElementById('btnCopyPattern')?.click();
+      else document.getElementById('btnCopyBand')?.click();
+      return;
+    }
+    if ((e.metaKey || e.ctrlKey) && k === 'v') {
+      e.preventDefault();
+      if (e.shiftKey) document.getElementById('btnPastePattern')?.click();
+      else document.getElementById('btnPasteBand')?.click();
+      return;
+    }
+    if (e.key === '-' || e.key === '_') {
+      if (activeTab() === 'pattern' && !isTextEntry(e.target)) {
+        e.preventDefault();
+        document.getElementById('btnZoomOut')?.click();
+      }
+      return;
+    }
+    if (e.key === '=' || e.key === '+') {
+      if (activeTab() === 'pattern' && !isTextEntry(e.target)) {
+        e.preventDefault();
+        document.getElementById('btnZoomIn')?.click();
+      }
+      return;
+    }
+    if (e.key === '[' || e.key === ']') {
+      if (activeTab() === 'pattern' && !isTextEntry(e.target) && !controlInFocus()) {
+        e.preventDefault();
+        state.focusedStep = e.key === '[' ? 1 : 64;
+        state.selectedSteps = [state.focusedStep];
+        state.stepAnchor = state.focusedStep;
+        buildGrid();
+      }
+      return;
+    }
+    if (e.key === ';' || e.key === ':' || e.key === "'" || e.key === '"') {
+      if (activeTab() === 'pattern' && !isTextEntry(e.target) && !controlInFocus()) {
+        e.preventDefault();
+        const d = (e.key === "'" || e.key === '"') ? 8 : -8;
+        state.focusedStep = Math.max(1, Math.min(64, (state.focusedStep || 1) + d));
+        state.selectedSteps = [state.focusedStep];
+        state.stepAnchor = state.focusedStep;
+        buildGrid();
+      }
+      return;
+    }
+    if (k === ',' || k === '.' || e.code === 'Comma' || e.code === 'Period') {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (activeTab() !== 'pattern') return;
+      e.preventDefault();
+      pushUndo();
+      const one = !(state.selectedBands && state.selectedBands.length > 1);
+      const targets = one
+        ? [state.focusedBand ?? state.selectedBands[0] ?? 0]
+        : state.selectedBands;
+      const lensSrc = one ? state.pattern.bands.map(b => b.length) : targets.map(i => state.pattern.bands[i].length);
+      const dest = (k === ',' || e.code === 'Comma') ? Math.min(...lensSrc) : Math.max(...lensSrc);
+      targets.forEach(i => { state.pattern.bands[i].length = dest; });
+      persistSession();
+      maybeAutoSend();
+      renderGridCells();
+      buildBandMeta();
+      setStatus((k === ',' || e.code === 'Comma') ? 'Lengths → shortest (' + dest + ')' : 'Lengths → longest (' + dest + ')');
+      return;
+    }
+    if (k === 'n' && activeTab() === 'pattern') {
+      document.getElementById('btnSeqWrite')?.click();
+      return;
+    }
+    if (state.seqWrite && activeTab() === 'pattern') {
+      const stamp = 'qwertyhj';
+      if (stamp.includes(k)) {
+        e.preventDefault();
+        const band = stamp.indexOf(k);
+        const step = state.focusedStep || 1;
+        pushUndo();
+        const b = state.pattern.bands[band];
+        if (b.steps.has(step)) b.steps.delete(step);
+        else {
+          b.steps.add(step);
+          if (step > b.length) b.length = step;
+        }
+        persistSession();
+        renderGridCells();
+        buildBandMeta();
+        setStatus('Seq band ' + (band + 1) + ' @ ' + step);
+        return;
+      }
+      if (e.code === 'Space') {
+        e.preventDefault();
+        state.focusedStep = Math.min(64, (state.focusedStep || 1) + 1);
+        state.selectedSteps = [state.focusedStep];
+        state.stepAnchor = state.focusedStep;
+        buildGrid();
+        return;
+      }
+    }
+    if (k === 'b') document.getElementById('togBypass')?.click();
+    else if (k === 'l') document.getElementById('togLfo')?.click();
+    else if (k === 'm') document.getElementById('togFreq')?.click();
+    else if (k === 's' && e.shiftKey) { e.preventDefault(); document.getElementById('togStaccato')?.click(); }
+    else if (k === 'p') {
+      flashBtn('btnSendPattern');
+      sendCurrentPattern();
+    }
+    else if (k === 'a' && activeTab() !== 'keyboard' && activeTab() !== 'stack') document.getElementById('btnAutoSend')?.click();
+    else if (k === 'i' && activeTab() === 'pattern') document.getElementById('btnInvert')?.click();
+    else if (k === 'f') {
+      if (e.shiftKey) { e.preventDefault(); setFollow(!state.follow); }
+      else if (activeTab() === 'pattern') document.getElementById('btnFlip')?.click();
+    }
+    else if (k === 't') {
+      if (activeTab() === 'clock') document.getElementById('btnTapTempo')?.click();
+    }
+    else if (k === 'n' && (activeTab() === 'keyboard' || activeTab() === 'stack')) {
+      const id = activeTab() === 'stack' ? 'btnStackPriority' : 'btnNotePriority';
+      document.getElementById(id)?.click();
+    }
+    else if (k === 'g') {
+      e.preventDefault();
+      clearArmed();
+      try { document.activeElement?.blur(); } catch (err) {}
+      if (activeTab() === 'pattern') focusGrid();
+      setStatus('Focus released');
+    }
+    else if (k === 'z') {
+      document.getElementById('btnGlobalPatternReset')?.click();
+      flashBtn('btnGlobalPatternReset');
+    }
+    else if (k === 'c') {
+      if (e.shiftKey) {
+        e.preventDefault();
+        toggleClockArm();
+      } else {
+        document.getElementById('btnGlobalClockReset')?.click();
+        flashBtn('btnGlobalClockReset');
+      }
+    }
+    else if (k === 'x') {
+      if (e.shiftKey) haltPattern();
+      else {
+        sendStep108();
+        flashBtn('btnStopPattern');
+      }
+    }
+    else if (k === 'escape' || k === 'u') {
+      collapseSelection();
+      buildGrid();
+    }
+    else if (k === 'o') {
+      e.preventDefault();
+      const steps = state.selectedSteps.length ? state.selectedSteps : [state.focusedStep];
+      pushUndo();
+      let turnOn = false;
+      state.selectedBands.forEach(i => {
+        steps.forEach(s => {
+          if (!state.pattern.bands[i].steps.has(s)) turnOn = true;
+        });
+      });
+      state.selectedBands.forEach(i => {
+        const band = state.pattern.bands[i];
+        steps.forEach(s => {
+          if (s > band.length) band.length = Math.min(64, s);
+          if (turnOn) band.steps.add(s);
+          else band.steps.delete(s);
+        });
+      });
+      persistSession();
+      maybeAutoSend();
+      buildGrid();
+    }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+      if (activeTab() === 'keyboard' && !e.shiftKey && !e.altKey && !e.metaKey && !e.ctrlKey &&
+          (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        const order = ['triggered', 'sustained', 'mute', 'step'];
+        let i = order.indexOf(state.perfMode);
+        if (i < 0) i = 0;
+        i = e.key === 'ArrowRight' ? (i + 1) % 4 : (i + 3) % 4;
+        setPerfMode(order[i]);
+        return;
+      }
+      if (controlInFocus()) return;
+      e.preventDefault();
+      const cmd = e.metaKey || e.ctrlKey;
+      const shift = e.shiftKey;
+      const alt = e.altKey;
+      const dirV = e.key === 'ArrowDown' ? 1 : e.key === 'ArrowUp' ? -1 : 0;
+      const dirH = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+      if (typeof state.focusedBand !== 'number') {
+        state.focusedBand = state.selectedBands[state.selectedBands.length - 1] ?? 0;
+      }
+      if (alt && dirH) {
+        pushUndo();
+        const targets = state.selectedBands.length ? state.selectedBands : [state.focusedBand];
+        targets.forEach(i => {
+          const band = state.pattern.bands[i];
+          band.length = Math.max(1, Math.min(64, band.length + dirH));
+        });
+        persistSession();
+        maybeAutoSend();
+      } else if (cmd && dirV) {
+        const src = state.selectedBands.slice();
+        const blocked = dirV > 0 ? Math.max(...src) >= 7 : Math.min(...src) <= 0;
+        if (!blocked) {
+          state.selectedBands = src.map(i => i + dirV);
+          state.focusedBand += dirV;
+          state.bandAnchor += dirV;
+        }
+      } else if (cmd && dirH) {
+        const src = (state.selectedSteps.length ? state.selectedSteps : [state.focusedStep]).slice();
+        const blocked = dirH > 0 ? Math.max(...src) >= 64 : Math.min(...src) <= 1;
+        if (!blocked) {
+          state.selectedSteps = src.map(s => s + dirH);
+          state.focusedStep += dirH;
+          state.stepAnchor += dirH;
+        }
+      } else if (shift && dirV) {
+        state.focusedBand = Math.max(0, Math.min(7, state.focusedBand + dirV));
+        state.selectedBands = spanRange(state.bandAnchor, state.focusedBand);
+      } else if (shift && dirH) {
+        state.focusedStep = Math.max(1, Math.min(64, state.focusedStep + dirH));
+        state.selectedSteps = spanRange(state.stepAnchor, state.focusedStep);
+      } else if (dirV) {
+        state.focusedBand = Math.max(0, Math.min(7, state.focusedBand + dirV));
+        state.selectedBands = [state.focusedBand];
+        state.bandAnchor = state.focusedBand;
+      } else if (dirH) {
+        state.focusedStep = Math.max(1, Math.min(64, state.focusedStep + dirH));
+        state.selectedSteps = [state.focusedStep];
+        state.stepAnchor = state.focusedStep;
+      }
+      buildGrid();
+    }
+  });
+}
