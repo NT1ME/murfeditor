@@ -295,6 +295,62 @@ ends with the MuRF halted and Clock Sync off.
 
 ---
 
+## Part 7: Change Division from Ableton
+
+Once the chain is running you can change the clock division from Ableton
+without touching the VC. A CC from Ableton picks the division: the Division
+dropdown moves, the box gets the new CC9, and a take being recorded captures
+it.
+
+**One-time setup**
+
+1. In Live's MIDI preferences, turn on **Track** for the IAC Driver output.
+   (Sync is already on for the clock.)
+2. Put a MIDI track on IAC Driver (Bus 1), on a channel nothing else uses.
+   Say channel 16. Give it a clip with a CC in its envelope lane, or a Max
+   device, so you have something to send.
+3. In the VC, turn on **Map External** (header), **click the Division
+   dropdown**, then send that CC. The status bar says
+   `Learned: divSelect <- IAC Driver Bus 1 CC.. ch16`.
+4. Click **Map External** again to leave learn mode. The mapping is saved.
+
+**What to send.** The CC's *value* is the division. Any value inside a
+division's range works, so send the middle one:
+
+| Division | Send | Division | Send |
+|---|---|---|---|
+| 4 bars | 3 | quarter | 67 |
+| 3 bars | 9 | dotted 8th | 73 |
+| 2 bars | 16 | quarter triplet | 80 |
+| dotted whole | 22 | 8th | 86 |
+| whole | 29 | dotted 16th | 93 |
+| dotted half | 35 | 16th | 99 |
+| whole triplet | 41 | dotted 32nd | 105 |
+| half | 48 | 32nd | 112 |
+| dotted quarter | 54 | dotted 64th | 118 |
+| half triplet | 61 | 64th | 124 |
+
+Sending a value in the division that's already current does nothing.
+
+**Things to watch**
+
+- **Do it while the clock is running.** Division only takes hold once the
+  MuRF has been receiving real clock ticks for a moment. Sent while stopped
+  or halted, it lands as a plain Rate change and is lost when sync resumes.
+  Change it a beat or two into playback. (The MuRF only treats CC9 as a
+  divider while it's MIDI-synced, which means Relay -> MuRF is on.)
+- **Pick a CC number the MuRF doesn't use for itself.** Not 20 (Halt / Filter 1)
+  and not 102 (sets the MuRF's channel). The VC doesn't forward this CC, so
+  it's only a problem if that stream ever reaches the MuRF, but it's free to
+  avoid. 110 works.
+- **No notes on that track in the Mute, Trigger, or Sustain ranges.** Track
+  passes them straight through to the bands. Notes can't learn the Division
+  mapping, only a CC can.
+- **Not during Set chain.** The app doesn't hold a Division change back while
+  a pattern dump is going out, so don't automate one across a Set chain.
+
+---
+
 ## Gotchas, in one place
 
 - Arrows dead? Press **G**.

@@ -100,8 +100,8 @@ left as it is. Auto Send isn't saved or loaded.
 - **BPM** — 20 to 300, drives the app's internal tick timing. Cmd+[ and
   Cmd+] nudge it down/up by 1 from anywhere in the app.
 - **Division** — sets how many MIDI clock ticks equal one MuRF step, sent
-  as CC9. Sixteen selectable hardware divisions are exposed through the
-  banks described later in this manual. Note that the Main tab's Rate
+  as CC9. The dropdown lists all twenty of the MuRF's divisions, and the
+  banks described later in this manual are ten-slot shortcuts into that list. Note that the Main tab's Rate
   slider also sends CC9 — they are two different controls sharing the same
   underlying message, so moving one can make the other's on-screen value
   stale without you having touched it directly.
