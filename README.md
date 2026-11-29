@@ -69,15 +69,16 @@ to run while the MuRF is Halted or a Set Chain is in progress.
 were working on. To put the Main values on the box, press Send panel; to
 send those plus the pattern, press Send state.
 
-**Opening a project replaces, it doesn't merge.** The pattern library, the
-saved rows, the saved clips, the saved lists, the digit map, and the MIDI
-mappings are all swapped for the project's copies. Anything you saved after
-that project was written is gone. Save a fresh project first if you might
-want it back. The Playlist comes back as you left it (rows, clip rows, bar
-counts, loop modes), but with Chain off: turn Chain on and press Set chain
-again before you play it. The Sequencer grid isn't part of a project, so it
-is left as it is. If Auto Send was on when the project was saved, it comes
-back on, so your next edit will send the pattern.
+**Opening a project merges into what you already have.** The pattern
+library, saved rows, saved clips, saved lists, digit map, and MIDI mappings
+are added to, not swapped out, so things you saved after the project was
+written stay. If the same name exists in both and the contents differ, the
+project's version wins (it's what you asked to see) and yours is kept as
+"<name> (before load)", and the status bar tells you how many it did that
+for. The Playlist comes back as you left it (rows, clip rows, bar counts,
+loop modes), but with Chain off: turn Chain on and press Set chain again
+before you play it. The Sequencer grid isn't part of a project, so it is
+left as it is. Auto Send isn't saved or loaded.
 
 **Clock cluster:**
 
