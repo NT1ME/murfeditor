@@ -57,4 +57,42 @@ exports.run = async (t) => {
     await expectKey('ignored in a number box: ' + k, k, []);
   }
   await t.eval(() => document.activeElement.blur());
+  await exports.runCmd(t);
+};
+
+// ---- Cmd shortcuts: each should "click" the right button for the current tab.
+exports.runCmd = async (t) => {
+  const { page } = t;
+  const ids = ['btnDeleteClip', 'btnPlDeleteList', 'btnClearAll', 'btnSaveProject', 'btnSaveClip', 'btnPlSaveList', 'btnSaveLibrary', 'btnOpenProject', 'btnLoadClip', 'btnPlLoadList', 'btnLoadLibrary', 'btnInvertSel', 'btnInitPattern', 'btnFlipSel', 'btnSelectAllBands', 'btnCopyPattern', 'btnCopyBand', 'btnPastePattern', 'btnPasteBand'];
+  await t.eval((ids) => {
+    window.__clicks = [];
+    ids.forEach((id) => { const el = document.getElementById(id); if (el) el.addEventListener('click', (ev) => { window.__clicks.push(id); ev.stopImmediatePropagation(); ev.preventDefault(); }, true); });
+  }, ids);
+  const clicks = () => t.eval(() => { const c = window.__clicks.slice(); window.__clicks.length = 0; return c; });
+  const tab = async (name) => { await page.click('.tab[data-tab="' + name + '"]'); await t.eval(() => document.activeElement && document.activeElement.blur()); await clicks(); };
+  const expectKey = async (label, key, expected) => { await clicks(); await page.keyboard.press(key); t.eq(label, await clicks(), expected); };
+
+  await tab('pattern');
+  await expectKey('Cmd+X clears all steps', 'Meta+x', ['btnClearAll']);
+  await expectKey('Cmd+S saves to the library', 'Meta+s', ['btnSaveLibrary']);
+  await expectKey('Cmd+Shift+S saves the project', 'Meta+Shift+s', ['btnSaveProject']);
+  await expectKey('Cmd+O loads from the library', 'Meta+o', ['btnLoadLibrary']);
+  await expectKey('Cmd+Shift+O opens a project', 'Meta+Shift+o', ['btnOpenProject']);
+  await expectKey('Cmd+I initialises the pattern', 'Meta+i', ['btnInitPattern']);
+  await expectKey('Cmd+Shift+I inverts the selection', 'Meta+Shift+i', ['btnInvertSel']);
+  await expectKey('Cmd+Shift+F flips the selection', 'Meta+Shift+f', ['btnFlipSel']);
+  await expectKey('plain Cmd+F does nothing (but is swallowed)', 'Meta+f', []);
+  await expectKey('Cmd+A selects all bands', 'Meta+a', ['btnSelectAllBands']);
+  await expectKey('Cmd+C copies the band selection', 'Meta+c', ['btnCopyBand']);
+  await expectKey('Cmd+Shift+C copies the pattern', 'Meta+Shift+c', ['btnCopyPattern']);
+  await expectKey('Cmd+V pastes the band selection', 'Meta+v', ['btnPasteBand']);
+  await expectKey('Cmd+Shift+V pastes the pattern', 'Meta+Shift+v', ['btnPastePattern']);
+  await tab('clock');
+  await expectKey('Clips tab: Cmd+X deletes the clip', 'Meta+x', ['btnDeleteClip']);
+  await expectKey('Clips tab: Cmd+S saves the clip', 'Meta+s', ['btnSaveClip']);
+  await expectKey('Clips tab: Cmd+O loads the clip', 'Meta+o', ['btnLoadClip']);
+  await tab('playlist');
+  await expectKey('Playlist tab: Cmd+X deletes the list', 'Meta+x', ['btnPlDeleteList']);
+  await expectKey('Playlist tab: Cmd+S saves the list', 'Meta+s', ['btnPlSaveList']);
+  await expectKey('Playlist tab: Cmd+O loads the list', 'Meta+o', ['btnPlLoadList']);
 };
