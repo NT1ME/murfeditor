@@ -2,6 +2,7 @@
 // (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 function boot() {
+  document.getElementById('buildStamp').textContent = 'build ' + APP_BUILD.date + ' · ' + APP_BUILD.commit;
   const saved = restoreSession();
   if (saved && saved.pattern) {
     applySnapshot(saved.pattern);

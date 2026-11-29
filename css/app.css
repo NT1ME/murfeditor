@@ -793,12 +793,21 @@ input[type="range"]::-webkit-slider-thumb {
 .mode-select button.active { background: #e8e4d8; color: #111; }
 
 .status-bar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
   padding: 6px 12px;
   background: var(--panel);
   border-top: 1px solid var(--border);
   font-size: 11px;
   color: var(--text-dim);
   flex-shrink: 0;
+}
+
+#buildStamp {
+  flex-shrink: 0;
+  opacity: 0.55;
+  white-space: nowrap;
 }
 
 /* App shell */

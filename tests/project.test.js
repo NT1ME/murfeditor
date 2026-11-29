@@ -53,4 +53,22 @@ exports.run = async (t) => {
   t.eq('playlist comes from the project', r.rowCount, 2);
   t.eq('Auto Send is not loaded', r.autoSend, false);
   t.eq('Sequencer grid untouched', r.pulses, [0, 24]);
+  await exports.runVersions(t);
+};
+
+// Project versions: old/unversioned files load quietly, newer ones say so.
+exports.runVersions = async (t) => {
+  const load = async (obj) => {
+    const f = path.join(os.tmpdir(), 'murf-test-version.json');
+    fs.writeFileSync(f, JSON.stringify(obj));
+    await t.page.setInputFiles('#projectFile', f);
+    await t.sleep(200);
+    return t.status();
+  };
+  const base = { pattern: { slot: 7, lfo: 0, bands: Array.from({ length: 8 }, () => ({ length: 4, steps: [1] })) } };
+  t.check('no version: loads without a warning', !/newer/.test(await load({ ...base })));
+  t.check('version 1: loads without a warning', !/newer/.test(await load({ ...base, v: 1 })));
+  t.check('current version: loads without a warning', !/newer/.test(await load({ ...base, v: 2 })));
+  t.check('newer version: says so', /newer version/.test(await load({ ...base, v: 99 })));
+  t.eq('a saved project is stamped with the current version', await t.eval(() => collectProject().v), 2);
 };

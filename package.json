@@ -5,7 +5,8 @@
   "scripts": {
     "test": "node tests/run.js",
     "lint": "node scripts/lint.js",
-    "check": "npm run lint && npm test"
+    "check": "npm run lint && npm test",
+    "stamp": "node scripts/stamp.js"
   },
   "devDependencies": {
     "eslint": "^9.0.0",

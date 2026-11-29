@@ -1,9 +1,22 @@
 // Project save/load (merge-on-open) and the Send state / Send panel buttons.
 // (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
+// Version of the saved-project format. Bump it when the shape changes, and
+// teach migrateProject() how to bring older files up to date.
+const PROJECT_VERSION = 2;
+
+// Brings an older project file up to the current shape (in place) and says
+// whether it came from a newer version of the app than this one.
+// Files with no version, or version 1, load as-is: every field is optional.
+function migrateProject(p) {
+  const v = Number(p.v) || 1;
+  // (When PROJECT_VERSION goes to 3, upgrade v2 files here.)
+  return { newer: v > PROJECT_VERSION };
+}
+
 function collectProject() {
   return {
-    v: 2,
+    v: PROJECT_VERSION,
     pattern: {
       slot: state.pattern.slot,
       lfo: state.pattern.lfo,
@@ -34,6 +47,7 @@ function collectProject() {
 }
 function applyProject(p) {
   if (!p || typeof p !== 'object') throw new Error('not an object');
+  const { newer } = migrateProject(p);
   const errs = [];
   const tally = { n: 0 };
   try {
@@ -127,9 +141,10 @@ function applyProject(p) {
   try { refreshRowSelect(); } catch (e) { errs.push('rows-list'); }
   updateClockReadout();
   updateChainChrome();
-  setStatus(errs.length ? ('Project loaded with errors: ' + errs.join(', '))
+  const newerNote = newer ? ' — saved by a newer version of this app; anything it doesn\'t know about was skipped' : '';
+  setStatus(errs.length ? ('Project loaded with errors: ' + errs.join(', ') + newerNote)
     : 'Project loaded — merged with your saved items, nothing sent'
-      + (tally.n ? ' (' + tally.n + ' of yours kept as "(before load)")' : ''));
+      + (tally.n ? ' (' + tally.n + ' of yours kept as "(before load)")' : '') + newerNote);
 }
 function sendAppState() {
   // Main values first (spaced out), then the slot's Program Change,
