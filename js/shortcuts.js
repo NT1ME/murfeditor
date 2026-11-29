@@ -69,6 +69,69 @@ const GLOBAL_SHORTCUTS = [
     run: (e) => bumpBpm((e.code === 'BracketRight' || e.key === ']') ? 1 : -1) },
 ];
 
+const clickId = (id) => document.getElementById(id)?.click();
+
+// Cmd/Ctrl shortcuts that act on the current tab's buttons. Checked in order
+// after the text-box guard; `k` is the lower-cased key. Several do different
+// things per tab (clip / playlist / pattern library).
+const CMD_SHORTCUTS = [
+  { help: 'Cmd+X: delete the selected clip / playlist / clear all steps',
+    when: (e, k) => k === 'x',
+    run: () => {
+      if (activeTab() === 'clock') clickId('btnDeleteClip');
+      else if (activeTab() === 'playlist') clickId('btnPlDeleteList');
+      else clickId('btnClearAll');
+    } },
+  { help: 'Cmd+S: save clip / playlist / pattern to the library; Cmd+Shift+S: save project',
+    when: (e, k) => k === 's',
+    run: (e) => {
+      if (e.shiftKey) { clickId('btnSaveProject'); return; }
+      if (activeTab() === 'clock') clickId('btnSaveClip');
+      else if (activeTab() === 'playlist') clickId('btnPlSaveList');
+      else clickId('btnSaveLibrary');
+    } },
+  { help: 'Cmd+O: load clip / playlist / pattern from the library; Cmd+Shift+O: open project',
+    when: (e, k) => k === 'o',
+    run: (e) => {
+      if (e.shiftKey) { clickId('btnOpenProject'); return; }
+      if (activeTab() === 'clock') clickId('btnLoadClip');
+      else if (activeTab() === 'playlist') clickId('btnPlLoadList');
+      else clickId('btnLoadLibrary');
+    } },
+  { help: 'Cmd+, / Cmd+.: previous / next Division',
+    when: (e) => e.key === ',' || e.key === '.',
+    run: (e) => {
+      const sel = document.getElementById('divSelect');
+      if (sel && sel.options.length) {
+        const d = e.key === ',' ? -1 : 1;
+        const n = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + d));
+        if (n !== sel.selectedIndex) {
+          sel.selectedIndex = n;
+          sel.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        focusControl(sel);
+      }
+    } },
+  { help: 'Cmd+I: initialise the pattern; Cmd+Shift+I: invert the selection',
+    when: (e, k) => k === 'i' || e.code === 'KeyI',
+    run: (e) => {
+      if (e.shiftKey) clickId('btnInvertSel');
+      else { clickId('btnInitPattern'); flashBtn('btnInitPattern'); }
+    } },
+  { help: 'Cmd+Shift+F: flip (mirror) the selection. Plain Cmd+F is swallowed so the browser Find box stays closed',
+    when: (e, k) => k === 'f' || e.code === 'KeyF',
+    run: (e) => { if (e.shiftKey) clickId('btnFlipSel'); } },
+  { help: 'Cmd+A: select all bands',
+    when: (e, k) => k === 'a',
+    run: () => clickId('btnSelectAllBands') },
+  { help: 'Cmd+C: copy the band selection; Cmd+Shift+C: copy the whole pattern',
+    when: (e, k) => k === 'c',
+    run: (e) => clickId(e.shiftKey ? 'btnCopyPattern' : 'btnCopyBand') },
+  { help: 'Cmd+V: paste the band selection; Cmd+Shift+V: paste the whole pattern',
+    when: (e, k) => k === 'v',
+    run: (e) => clickId(e.shiftKey ? 'btnPastePattern' : 'btnPasteBand') },
+];
+
 function initShortcuts() {
   document.addEventListener('keydown', (e) => {
     for (const sc of GLOBAL_SHORTCUTS) {
@@ -219,78 +282,9 @@ function initShortcuts() {
       e.key.startsWith('Arrow') || e.key === '.' || /^[0-9]$/.test(e.key);
     if (tag === 'INPUT' && typingKey) return;
     const k = e.key.toLowerCase();
-    if ((e.metaKey || e.ctrlKey) && k === 'z') {
-      e.preventDefault();
-      if (e.shiftKey) redo(); else undo();
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && k === 'x') {
-      e.preventDefault();
-      if (activeTab() === 'clock') document.getElementById('btnDeleteClip')?.click();
-      else if (activeTab() === 'playlist') document.getElementById('btnPlDeleteList')?.click();
-      else document.getElementById('btnClearAll')?.click();
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && k === 's') {
-      e.preventDefault();
-      if (e.shiftKey) { document.getElementById('btnSaveProject')?.click(); return; }
-      if (activeTab() === 'clock') document.getElementById('btnSaveClip')?.click();
-      else if (activeTab() === 'playlist') document.getElementById('btnPlSaveList')?.click();
-      else document.getElementById('btnSaveLibrary')?.click();
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && k === 'o') {
-      e.preventDefault();
-      if (e.shiftKey) { document.getElementById('btnOpenProject')?.click(); return; }
-      if (activeTab() === 'clock') document.getElementById('btnLoadClip')?.click();
-      else if (activeTab() === 'playlist') document.getElementById('btnPlLoadList')?.click();
-      else document.getElementById('btnLoadLibrary')?.click();
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && (e.key === ',' || e.key === '.')) {
-      e.preventDefault();
-      const sel = document.getElementById('divSelect');
-      if (sel && sel.options.length) {
-        const d = e.key === ',' ? -1 : 1;
-        const n = Math.max(0, Math.min(sel.options.length - 1, sel.selectedIndex + d));
-        if (n !== sel.selectedIndex) {
-          sel.selectedIndex = n;
-          sel.dispatchEvent(new Event('change', { bubbles: true }));
-        }
-        focusControl(sel);
-      }
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && (k === 'i' || e.code === 'KeyI')) {
-      e.preventDefault();
-      if (e.shiftKey) document.getElementById('btnInvertSel')?.click();
-      else {
-        document.getElementById('btnInitPattern')?.click();
-        flashBtn('btnInitPattern');
-      }
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && (k === 'f' || e.code === 'KeyF')) {
-      e.preventDefault();
-      if (e.shiftKey) document.getElementById('btnFlipSel')?.click();
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && k === 'a') {
-      e.preventDefault();
-      document.getElementById('btnSelectAllBands')?.click();
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && k === 'c') {
-      e.preventDefault();
-      if (e.shiftKey) document.getElementById('btnCopyPattern')?.click();
-      else document.getElementById('btnCopyBand')?.click();
-      return;
-    }
-    if ((e.metaKey || e.ctrlKey) && k === 'v') {
-      e.preventDefault();
-      if (e.shiftKey) document.getElementById('btnPastePattern')?.click();
-      else document.getElementById('btnPasteBand')?.click();
-      return;
+    if (cmdOrCtrl(e)) {
+      const sc = CMD_SHORTCUTS.find((c) => c.when(e, k));
+      if (sc) { e.preventDefault(); sc.run(e); return; }
     }
     if (e.key === '-' || e.key === '_') {
       if (activeTab() === 'pattern' && !isTextEntry(e.target)) {
