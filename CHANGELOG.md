@@ -4,9 +4,11 @@ What changed, newest first. The app is deployed from `main` on GitHub Pages;
 `npm run stamp` writes the build time and commit shown at the right of the
 status bar, so you can tell which version a page is running.
 
-## Unreleased (not yet tried on the real MuRF)
+## 2026-12-05
 
 Internal cleanup only; the app should behave exactly as before.
+
+- Link to the live app at the top of the README.
 
 - Code split from one 7,800-line file into `index.html`, `css/app.css` and 25
   files in `js/`; long functions broken into named parts; dead code removed.
