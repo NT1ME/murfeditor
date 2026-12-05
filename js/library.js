@@ -88,6 +88,8 @@ function applyPanel(panel) {
 // here would arm the MuRF's clock sync behind the app's back).
 const PANEL_SEND_CCS = [1, 2, 3, 7, 8, 70, 68, 85, 86, 87];
 let panelSendBusy = false;
+// The tail of Send panel / Send state (the PC and pattern dump come last).
+const panelJobs = createJobGroup('Send state', () => { panelSendBusy = false; });
 // Returns false if it refused to send, else how many values it queued.
 // afterFn(release) runs once the last value has gone out and must call
 // release() when whatever it chains on is done too; with no afterFn it
@@ -106,7 +108,7 @@ function sendPanelStaggered(afterFn) {
   panelSendBusy = true;
   const release = () => { panelSendBusy = false; };
   const wait = Math.max(0, t0 + list.length * PANEL_SEND_GAP_MS - performance.now());
-  setTimeout(() => { if (afterFn) afterFn(release); else release(); }, wait);
+  panelJobs.later(() => { if (afterFn) afterFn(release); else release(); }, wait);
   return list.length;
 }
 function saveLibraryDump(name, bytes, slot) {

@@ -48,6 +48,7 @@ function collectProject() {
 function applyProject(p) {
   if (!p || typeof p !== 'object') throw new Error('not an object');
   const { newer } = migrateProject(p);
+  cancelPendingJobs(); // a half-finished Set chain or Send state would act on the old project
   const errs = [];
   const tally = { n: 0 };
   try {
@@ -151,7 +152,7 @@ function sendAppState() {
   // then the pattern dump a beat later - never all in one instant.
   const n = sendPanelStaggered(release => {
     sendPC((state.pattern.slot | 0) - 1);
-    setTimeout(() => {
+    panelJobs.later(() => {
       sendCurrentPattern();
       release();
       setStatus('State sent - Main + pattern. Filter levels, Rate and Clock Sync skipped');

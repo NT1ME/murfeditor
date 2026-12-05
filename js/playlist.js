@@ -66,6 +66,8 @@ function blankDumpBytes(slot) {
   return new Uint8Array(msg);
 }
 let dumpQueueBusy = false;
+// Set chain and the dump queue: cancelled together when the MuRF is halted.
+const dumpJobs = createJobGroup('Set chain / dumps', () => { dumpQueueBusy = false; setChainBusy = false; });
 function sendSysexSpaced(list, afterFn) {
   const jobs = (list || []).filter(Boolean);
   if (!jobs.length) { if (afterFn) afterFn(); return; }
@@ -74,10 +76,10 @@ function sendSysexSpaced(list, afterFn) {
   const step = () => {
     if (i < jobs.length) {
       sendSysex(jobs[i++]);
-      setTimeout(step, DUMP_GAP_MS);
+      dumpJobs.later(step, DUMP_GAP_MS);
       return;
     }
-    setTimeout(() => {
+    dumpJobs.later(() => {
       dumpQueueBusy = false;
       if (afterFn) afterFn();
     }, DUMP_GAP_MS);
@@ -570,13 +572,13 @@ function setChainNow() {
   const settleMs = state.clock.haltSettleMs != null ? state.clock.haltSettleMs : HALT_SETTLE_MS;
   const settleWait = Math.max(0, settleMs - sinceHalt);
   if (settleWait > 0) setStatus('Letting Halt settle before Set Chain…');
-  setTimeout(() => { beginSetChainSequence(); }, settleWait);
+  dumpJobs.later(() => { beginSetChainSequence(); }, settleWait);
 }
 function beginSetChainSequence() {
   const p = state.playlist;
   clockPlay(true);
   setStatus('Locking division…');
-  setTimeout(() => {
+  dumpJobs.later(() => {
     // CC9 (Division) here, after a real gap since Start (see
     // DIVISION_LOCK_DELAY_MS above), while the clock is still
     // genuinely ticking - not after the Stop below.

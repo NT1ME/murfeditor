@@ -12,19 +12,27 @@ function sendPC(program, timestamp) {
 }
 
 
+// Halts the pattern (CC20 = 0). First cancels any Program Change / SysEx still
+// waiting on a timer (see timers.js): those must never reach a halted MuRF.
+// Returns the names of whatever was cancelled.
 function haltPattern() {
+  const cancelled = cancelPendingJobs();
   state.clock.halted = true;
   state.clock.haltedAt = performance.now();
   sendCC(20, 0);
   flashBtn('btnHaltPattern');
-  setStatus('Halt (CC20 @ 0)');
+  setStatus('Halt (CC20 @ 0)' + cancelledNote(cancelled));
   updatePlayheads();
+  return cancelled;
+}
+function cancelledNote(names) {
+  return names.length ? ' — cancelled ' + names.join(', ') : '';
 }
 function pauseAll() {
   clockStopDevice();
-  haltPattern();
+  const cancelled = haltPattern();
   flashBtn('btnPauseAll');
-  setStatus('Pause all — clock stopped + Halt');
+  setStatus('Pause all — clock stopped + Halt' + cancelledNote(cancelled));
 }
 // Shared by Reset All and Reset Lists: stop the transport, flush any
 // sounding performance notes, and zero out run-state - everything
@@ -56,14 +64,15 @@ function resetAll() {
   // first row - that's the button for "start the chain over."
   state.clock.divPending = false;
   resetTransportAndState();
-  haltPattern();
+  const cancelled = haltPattern();
   flashBtn('btnResetAll');
-  setStatus('Reset all');
+  setStatus('Reset all' + cancelledNote(cancelled));
   updatePlayheads();
   updateClockReadout();
   updateChainChrome();
 }
 function resetLists() {
+  cancelPendingJobs();
   resetTransportAndState();
   let parkingChain = false;
   if (state.playlist && state.playlist.setChain && state.playlist.rowCount) {
