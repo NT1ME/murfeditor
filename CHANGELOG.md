@@ -4,7 +4,7 @@ What changed, newest first. The app is deployed from `main` on GitHub Pages;
 `npm run stamp` writes the build time and commit shown at the right of the
 status bar, so you can tell which version a page is running.
 
-## Unreleased
+## 2026-12-05 (second release)
 
 - **Safer Halt:** Halt, Pause All, Reset All and Reset Lists now cancel a Set
   chain, dump queue or Send state that is still waiting to send. Before, a
