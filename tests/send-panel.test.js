@@ -4,7 +4,7 @@ const msgs = (sent) => sent.map((m) => ({ b: m.bytes, ts: m.ts, at: m.at }));
 exports.run = async (t) => {
   const setup = async () => {
     await t.fakeOut();
-    await t.eval(() => { state.clock.halted = false; state.clock.sysexBusyUntil = 0; dumpQueueBusy = false; });
+    await t.eval(() => { state.clock.halted = false; state.clock.sysexBusyUntil = 0; state.busy.dumps = false; });
   };
   await t.eval(() => {
     const set = (id, v) => { const el = document.getElementById(id); el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); };
@@ -39,10 +39,10 @@ exports.run = async (t) => {
   await setup(); await t.eval(() => { state.clock.halted = true; });
   await t.page.click('#btnSendPanel');
   t.check('halted: refused, nothing sent', /halted/.test(await t.status()) && (await t.sent()).length === 0);
-  await setup(); await t.eval(() => { dumpQueueBusy = true; });
+  await setup(); await t.eval(() => { state.busy.dumps = true; });
   await t.page.click('#btnSendState');
   t.check('dump busy: refused, nothing sent', /Dumps|Set Chain|wait/.test(await t.status()) && (await t.sent()).length === 0);
-  await t.eval(() => { dumpQueueBusy = false; });
+  await t.eval(() => { state.busy.dumps = false; });
   await setup();
   await t.page.click('#btnSendPanel'); await t.page.click('#btnSendPanel');
   t.check('second click while sending refused', /already in progress/.test(await t.status()));

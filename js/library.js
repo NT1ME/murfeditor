@@ -87,26 +87,25 @@ function applyPanel(panel) {
 // while the app isn't arming or relaying anything, and sending it from
 // here would arm the MuRF's clock sync behind the app's back).
 const PANEL_SEND_CCS = [1, 2, 3, 7, 8, 70, 68, 85, 86, 87];
-let panelSendBusy = false;
 // The tail of Send panel / Send state (the PC and pattern dump come last).
-const panelJobs = createJobGroup('Send state', () => { panelSendBusy = false; });
+const panelJobs = createJobGroup('Send state', () => { state.busy.panel = false; });
 // Returns false if it refused to send, else how many values it queued.
 // afterFn(release) runs once the last value has gone out and must call
 // release() when whatever it chains on is done too; with no afterFn it
 // releases itself.
 function sendPanelStaggered(afterFn) {
   if (!state.output) { setStatus('Pick a MIDI port first'); return false; }
-  if (panelSendBusy) { setStatus('Panel send already in progress'); return false; }
+  if (state.busy.panel) { setStatus('Panel send already in progress'); return false; }
   if (state.clock.halted) { setStatus('MuRF is halted - start the clock first'); return false; }
-  if (setChainBusy || dumpQueueBusy) { setStatus('Dumps or Set Chain still going - wait'); return false; }
+  if (state.busy.setChain || state.busy.dumps) { setStatus('Dumps or Set Chain still going - wait'); return false; }
   const panel = snapshotPanel();
   const list = PANEL_SEND_CCS.filter(cc => panel[cc] != null);
   // Timestamped, so the spacing doesn't depend on browser timer jitter,
   // and held back if a SysEx dump is still physically going out.
   const t0 = Math.max(performance.now(), state.clock.sysexBusyUntil || 0) + PANEL_SEND_GAP_MS;
   list.forEach((cc, i) => sendCC(cc, panel[cc] | 0, t0 + i * PANEL_SEND_GAP_MS));
-  panelSendBusy = true;
-  const release = () => { panelSendBusy = false; };
+  state.busy.panel = true;
+  const release = () => { state.busy.panel = false; };
   const wait = Math.max(0, t0 + list.length * PANEL_SEND_GAP_MS - performance.now());
   panelJobs.later(() => { if (afterFn) afterFn(release); else release(); }, wait);
   return list.length;

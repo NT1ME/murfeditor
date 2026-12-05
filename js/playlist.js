@@ -65,13 +65,12 @@ function blankDumpBytes(slot) {
   msg.push(0xF7);
   return new Uint8Array(msg);
 }
-let dumpQueueBusy = false;
 // Set chain and the dump queue: cancelled together when the MuRF is halted.
-const dumpJobs = createJobGroup('Set chain / dumps', () => { dumpQueueBusy = false; setChainBusy = false; });
+const dumpJobs = createJobGroup('Set chain / dumps', () => { state.busy.dumps = false; state.busy.setChain = false; });
 function sendSysexSpaced(list, afterFn) {
   const jobs = (list || []).filter(Boolean);
   if (!jobs.length) { if (afterFn) afterFn(); return; }
-  dumpQueueBusy = true;
+  state.busy.dumps = true;
   let i = 0;
   const step = () => {
     if (i < jobs.length) {
@@ -80,7 +79,7 @@ function sendSysexSpaced(list, afterFn) {
       return;
     }
     dumpJobs.later(() => {
-      dumpQueueBusy = false;
+      state.busy.dumps = false;
       if (afterFn) afterFn();
     }, DUMP_GAP_MS);
   };
@@ -547,11 +546,10 @@ function playlistRowsReady() {
   }
   return true;
 }
-let setChainBusy = false;
 function setChainNow() {
   const p = state.playlist;
-  if (setChainBusy) { setStatus('Set Chain already in progress — wait'); return; }
-  if (dumpQueueBusy) { setStatus('Dumps still sending — wait'); return; }
+  if (state.busy.setChain) { setStatus('Set Chain already in progress — wait'); return; }
+  if (state.busy.dumps) { setStatus('Dumps still sending — wait'); return; }
   if (p.mode !== 'chain') { setStatus('Turn Chain on first'); return; }
   if (!p.rowCount) { setStatus('Set a row count'); return; }
   if (!playlistRowsReady()) { setStatus('Every row must be Pattern, Rest, EQ Bass, or EQ Mids'); return; }
@@ -567,7 +565,7 @@ function setChainNow() {
   //
   // The Halt must also have been in place for HALT_SETTLE_MS before Start can
   // reliably clear it (see constants.js), so wait out whatever remains first.
-  setChainBusy = true;
+  state.busy.setChain = true;
   const sinceHalt = state.clock.haltedAt != null ? (performance.now() - state.clock.haltedAt) : Infinity;
   const settleMs = state.clock.haltSettleMs != null ? state.clock.haltSettleMs : HALT_SETTLE_MS;
   const settleWait = Math.max(0, settleMs - sinceHalt);
@@ -605,7 +603,7 @@ function beginSetChainSequence() {
         const bytes = row.patternName ? sysexForName(row.patternName, slot) : null;
         if (!bytes) {
           dropChain('could not dump ' + (row.patternName || 'row ' + (i + 1)));
-          setChainBusy = false;
+          state.busy.setChain = false;
           return;
         }
         jobs.push(bytes);
@@ -614,10 +612,10 @@ function beginSetChainSequence() {
         firstSlot = rowDestSlot(i);
       }
     }
-    if (firstSlot == null) { setStatus('Need a Pattern or EQ row'); setChainBusy = false; return; }
+    if (firstSlot == null) { setStatus('Need a Pattern or EQ row'); state.busy.setChain = false; return; }
     setStatus('Sending ' + jobs.length + ' dump' + (jobs.length === 1 ? '' : 's') + '…');
     sendSysexSpaced(jobs, () => {
-      setChainBusy = false;
+      state.busy.setChain = false;
       p.setChain = true;
       p.seqHalted = false;
       p.primedSlot = firstSlot;
@@ -691,7 +689,7 @@ function sendDumpRow(i) {
 }
 function sendDumpAll() {
   const p = state.playlist;
-  if (dumpQueueBusy) { setStatus('Dumps still sending — wait'); return; }
+  if (state.busy.dumps) { setStatus('Dumps still sending — wait'); return; }
   const seen = new Set();
   const jobs = [];
   for (let i = 0; i < p.rowCount; i++) {

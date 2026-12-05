@@ -15,7 +15,7 @@ exports.run = async (t) => {
     await t.eval(() => {
       const c = state.clock;
       c.running = false; c.halted = false; c.sysexBusyUntil = 0; c.divPending = false; c.div = 10; c.playStartedAt = 0;
-      dumpQueueBusy = false; setChainBusy = false;
+      state.busy.dumps = false; state.busy.setChain = false;
     });
   };
   const runningLongAgo = () => t.eval(() => { clockPlay(true); state.clock.playStartedAt = performance.now() - 5000; });
@@ -93,10 +93,10 @@ exports.run = async (t) => {
   t.eq('dump over: sent', await cc9(), [86]);
   await stop();
   await reset(); await runningLongAgo();
-  await t.eval(() => { dumpQueueBusy = true; });
+  await t.eval(() => { state.busy.dumps = true; });
   await cc(86); await t.sleep(300);
   const before = await cc9();
-  await t.eval(() => { dumpQueueBusy = false; });
+  await t.eval(() => { state.busy.dumps = false; });
   await t.sleep(250);
   t.eq('Set chain busy: held then sent', [before, await cc9()], [[], [86]]);
   await stop();

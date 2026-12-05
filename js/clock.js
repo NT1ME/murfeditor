@@ -169,7 +169,7 @@ function divisionSendBlocker() {
   const c = state.clock;
   if (!c.running) return 'the clock is stopped';
   if (c.halted) return 'the MuRF is halted';
-  if (setChainBusy || dumpQueueBusy || performance.now() < (c.sysexBusyUntil || 0)) return 'a pattern dump is going out';
+  if (state.busy.setChain || state.busy.dumps || performance.now() < (c.sysexBusyUntil || 0)) return 'a pattern dump is going out';
   if (performance.now() - (c.playStartedAt || 0) < DIVISION_LOCK_DELAY_MS) return 'the clock only just started';
   return null;
 }

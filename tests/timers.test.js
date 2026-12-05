@@ -4,7 +4,7 @@ exports.run = async (t) => {
   const kinds = async () => (await t.sent()).map((m) => m.bytes[0] === 0xF0 ? 'SX' : (m.bytes[0] & 0xF0) === 0xC0 ? 'PC' : (m.bytes[0] === 0xFA ? 'START' : (m.bytes[0] & 0xF0) === 0xB0 ? 'CC' + m.bytes[1] : (m.bytes[0] & 0xF0) === 0x80 ? 'OFF' + m.bytes[1] : 'x'));
   const fresh = async () => {
     await t.fakeOut();
-    await t.eval(() => { state.clock.halted = false; state.clock.sysexBusyUntil = 0; dumpQueueBusy = false; setChainBusy = false; panelSendBusy = false; });
+    await t.eval(() => { state.clock.halted = false; state.clock.sysexBusyUntil = 0; state.busy.dumps = false; state.busy.setChain = false; state.busy.panel = false; });
   };
 
   // ---- Send state, then Reset All before its PC + dump go out
@@ -17,7 +17,7 @@ exports.run = async (t) => {
   const after = await kinds();
   t.check('no Program Change after the Halt', !after.includes('PC'), after.join(' '));
   t.check('no SysEx after the Halt', !after.includes('SX'), after.join(' '));
-  t.eq('Send state is free to use again', await t.eval(() => panelSendBusy), false);
+  t.eq('Send state is free to use again', await t.eval(() => state.busy.panel), false);
 
   // ---- Set chain waiting for a recent Halt to settle, then Halt again
   const chainSetup = () => t.eval(() => {
@@ -33,7 +33,7 @@ exports.run = async (t) => {
   const k2 = await kinds();
   t.check('cancelled chain sends no Start', !k2.includes('START'), k2.join(' '));
   t.check('cancelled chain sends no SysEx', !k2.includes('SX'), k2.join(' '));
-  t.eq('Set chain is free to use again', await t.eval(() => setChainBusy), false);
+  t.eq('Set chain is free to use again', await t.eval(() => state.busy.setChain), false);
 
   // ---- Set chain halfway through its dumps, then Halt
   await fresh(); await chainSetup();
@@ -46,7 +46,7 @@ exports.run = async (t) => {
   const k3 = await kinds();
   t.check('no further dumps after the Halt', !k3.includes('SX'), k3.join(' '));
   t.check('no parking Program Change after the Halt', !k3.includes('PC'), k3.join(' '));
-  t.eq('dump queue and Set chain are free again', await t.eval(() => [dumpQueueBusy, setChainBusy, state.playlist.setChain]), [false, false, false]);
+  t.eq('dump queue and Set chain are free again', await t.eval(() => [state.busy.dumps, state.busy.setChain, state.playlist.setChain]), [false, false, false]);
 
   // ---- a chain that is left alone still completes
   await fresh(); await chainSetup();

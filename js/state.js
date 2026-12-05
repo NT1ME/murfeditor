@@ -6,6 +6,8 @@
 // ============================================================
 
 const state = {
+  // Long-running sends in flight; while set, other sends wait or refuse.
+  busy: { dumps: false, setChain: false, panel: false },
   midiAccess: null,
   output: null,
   channel: 1,

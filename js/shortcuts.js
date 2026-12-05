@@ -385,6 +385,9 @@ function handlePatternKeys(e, k) {
 
 // Single-letter toggles and commands (B, L, M, P, A, I, F, T, N, G, Z, C, X, O...).
 function handlePlainKeys(e, k) {
+  // Cmd/Ctrl + a letter belongs to the browser (print, new tab...) unless
+  // CMD_SHORTCUTS claimed it above. (Cmd+arrows are handled below.)
+  if ((e.metaKey || e.ctrlKey) && /^[a-z]$/.test(k)) return;
   if (k === 'b') document.getElementById('togBypass')?.click();
   else if (k === 'l') document.getElementById('togLfo')?.click();
   else if (k === 'm') document.getElementById('togFreq')?.click();
