@@ -1,5 +1,4 @@
 // Pending MIDI work that must be called off together.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 //
 // Some actions finish later, on a timer: the Set chain sequence, the SysEx dump
 // queue, and the Program Change + pattern dump at the end of Send state. If the
@@ -14,7 +13,7 @@
 
 const jobGroups = [];
 
-function createJobGroup(name, onCancel) {
+export function createJobGroup(name, onCancel) {
   const timers = new Set();
   const group = {
     name,
@@ -37,6 +36,6 @@ function createJobGroup(name, onCancel) {
 }
 
 // Cancels every pending job; returns the names of the groups that had work waiting.
-function cancelPendingJobs() {
+export function cancelPendingJobs() {
   return jobGroups.filter((g) => g.cancel()).map((g) => g.name);
 }

@@ -1,7 +1,18 @@
 // Tabs, focus management, confirm/name modals.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- Tabs ----------
+
+import { state } from './state.js';
+import { renderMidiLogAll } from './midi-log.js';
+import { renderMidiTab } from './midi-tab.js';
+import { unstickPerfUi } from './output.js';
+import { fitVisibleSteps } from './pattern-toolbar.js';
+import { activeTab } from './performance.js';
+import { toggleUiOn } from './library.js';
+import { applyKbdHints } from './help-and-hints.js';
+import { refreshPlaylistMenus } from './playlist.js';
+import { renderSeqGrid } from './sequencer.js';
+
 function restoreTogglesFromCcs() {
   if (!state.ccs) return;
   document.querySelectorAll('button.toggle[data-cc]').forEach(el => {
@@ -25,7 +36,7 @@ function showTab(name) {
   unstickPerfUi();
 }
 
-function cycleAppTab(dir) {
+export function cycleAppTab(dir) {
   const order = ['main', 'pattern', 'keyboard', 'stack', 'clock', 'playlist', 'sequencer', 'log', 'midi'];
   const cur = document.querySelector('.tab.active')?.dataset.tab || 'main';
   let i = order.indexOf(cur);
@@ -33,7 +44,7 @@ function cycleAppTab(dir) {
   showTab(order[(i + dir + order.length) % order.length]);
 }
 
-function collapseSelection() {
+export function collapseSelection() {
   const fb = typeof state.focusedBand === 'number' ? state.focusedBand : 0;
   const fs = state.focusedStep || 1;
   state.focusedBand = fb;
@@ -44,13 +55,13 @@ function collapseSelection() {
   state.stepAnchor = fs;
 }
 
-function initTabs() {
+export function initTabs() {
   document.querySelectorAll('.tab').forEach(tab => {
     tab.addEventListener('click', () => showTab(tab.dataset.tab));
   });
 }
 
-function pageSections() {
+export function pageSections() {
   const tab = activeTab();
   const clockSec = { box: document.getElementById('clockCluster'), els: ['btnClockArm', 'btnPlay', 'btnClockStop', 'btnContinue', 'btnPauseAll', 'btnRecord', 'btnPlayClip', 'bpmBox', 'divSelect', 'btnResetLists'] };
   const resetSec = { box: document.getElementById('resetCluster'), els: ['btnGlobalPatternReset', 'btnHaltPattern', 'btnStopPattern', 'btnGlobalClockReset', 'btnResetAll', 'btnMapMode', 'btnMapExternal', 'btnHelpHints'] };
@@ -107,12 +118,12 @@ function pageSections() {
   return [clockSec, resetSec];
 }
 
-function resolveEls(sec) {
+export function resolveEls(sec) {
   if (typeof sec.els === 'function') return sec.els().filter(Boolean);
   return sec.els.map(id => document.getElementById(id)).filter(Boolean);
 }
 
-function flattenFocus() {
+export function flattenFocus() {
   return pageSections().flatMap(resolveEls);
 }
 
@@ -122,16 +133,16 @@ function markSectionFor(el) {
   if (sec && sec.box) sec.box.classList.add('section-focus');
 }
 
-function clearArmed() {
+export function clearArmed() {
   document.querySelectorAll('.kb-armed').forEach(n => n.classList.remove('kb-armed'));
   state.armedEl = null;
 }
 
-function currentFocusEl() {
+export function currentFocusEl() {
   return state.armedEl || document.activeElement;
 }
 
-function commitIfValueBox(el) {
+export function commitIfValueBox(el) {
   if (!el || el.tagName !== 'INPUT') return;
   if (el.type === 'number' || el.type === 'range') {
     const sl = el.classList.contains('cc-slider') ? el : el.parentElement && el.parentElement.querySelector('.cc-slider');
@@ -141,7 +152,7 @@ function commitIfValueBox(el) {
   el.dispatchEvent(new Event('change', { bubbles: true }));
 }
 
-function focusControl(el) {
+export function focusControl(el) {
   if (!el) return;
   const prev = currentFocusEl();
   if (prev && prev !== el) {
@@ -161,14 +172,14 @@ function focusControl(el) {
   markSectionFor(el);
 }
 
-function controlInFocus() {
+export function controlInFocus() {
   const el = document.activeElement;
   if (!el || el === document.body || el.id === 'patternGrid') return false;
   const tag = el.tagName;
   return tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA' || tag === 'BUTTON';
 }
 
-function focusGrid() {
+export function focusGrid() {
   clearArmed();
   const g = document.getElementById('patternGrid');
   if (g) { g.setAttribute('tabindex', '-1'); g.focus(); }
@@ -176,7 +187,7 @@ function focusGrid() {
 }
 
 let confirmCb = null;
-function openConfirm(msg, onYes) {
+export function openConfirm(msg, onYes) {
   const modal = document.getElementById('confirmModal');
   const yes = document.getElementById('confirmYes');
   const no = document.getElementById('confirmNo');
@@ -195,7 +206,7 @@ function closeConfirm(ok) {
   if (ok && cb) cb();
 }
 let nameCb = null;
-function openNameModal(def, onOk) {
+export function openNameModal(def, onOk) {
   const modal = document.getElementById('nameModal');
   const inp = document.getElementById('nameModalInput');
   nameCb = onOk;
@@ -212,7 +223,7 @@ function closeNameModal(ok) {
   const name = (inp.value || '').trim();
   if (ok && name && cb) cb(name);
 }
-function initConfirm() {
+export function initConfirm() {
   const yes = document.getElementById('confirmYes');
   const no = document.getElementById('confirmNo');
   yes.addEventListener('click', () => closeConfirm(true));

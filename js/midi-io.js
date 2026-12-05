@@ -1,17 +1,22 @@
 // Small utilities and the Web MIDI port layer (init, ports, midiSend).
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- Utilities ----------
-function setStatus(msg) {
+
+import { state } from './state.js';
+import { logMidiOut } from './midi-log.js';
+import { attachExternalInputListeners, isMidiTabActive, loadMidiRoles, loadRemoteMappings } from './map-external.js';
+import { renderMidiTab } from './midi-tab.js';
+
+export function setStatus(msg) {
   document.getElementById('status').textContent = msg;
 }
 
-function midiChannelByte() {
+export function midiChannelByte() {
   return (state.channel - 1) & 0x0F;
 }
 
 // ---------- Web MIDI ----------
-async function initMIDI() {
+export async function initMIDI() {
   if (!navigator.requestMIDIAccess) {
     setStatus('Web MIDI not available in this browser');
     return;
@@ -41,7 +46,7 @@ function fillPortSelect(sel, current, emptyLabel) {
   }
   if (current) sel.value = current;
 }
-function refreshPorts() {
+export function refreshPorts() {
   const sel = document.getElementById('midiPort');
   fillPortSelect(sel, sel && sel.value, 'Select port…');
   updateMidiLed();
@@ -49,7 +54,7 @@ function refreshPorts() {
   if (isMidiTabActive()) renderMidiTab();
 }
 
-function selectPort(id) {
+export function selectPort(id) {
   if (!state.midiAccess) return;
   state.output = id ? state.midiAccess.outputs.get(id) : null;
   updateMidiLed();
@@ -72,7 +77,7 @@ function flashMidi() {
 // The one place anything is sent to the selected output. Handles a stalled
 // port, the activity LED and the Log tab. `quiet` skips the LED and log for
 // high-rate traffic (clock ticks, panic) that would only be noise.
-function midiSend(bytes, timestamp, quiet) {
+export function midiSend(bytes, timestamp, quiet) {
   if (!state.output) return false;
   let ok = false;
   try {

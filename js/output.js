@@ -1,13 +1,23 @@
 // Everything sent to the MuRF: CC/PC, transport, notes, SysEx, resets.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
-function sendCC(cc, value, timestamp) {
+import { MURF_COMMAND_GATE_MS, MURF_NOTE_STEP, TICKS_PER_QUARTER } from './constants.js';
+import { cancelPendingJobs } from './timers.js';
+import { state } from './state.js';
+import { midiChannelByte, midiSend, setStatus } from './midi-io.js';
+import { buildGrid } from './pattern-grid.js';
+import { flashBtn, perfHeld, perfLatched } from './performance.js';
+import { CLOCK_DIVS, clockStopDevice, recordEvent, stopClipPlayback, updateClockReadout } from './clock.js';
+import { pcToSlot, rowDestSlot, updateChainChrome } from './playlist.js';
+import { seqStopSilent } from './sequencer.js';
+
+
+export function sendCC(cc, value, timestamp) {
   if (state.clock && state.clock.recording && (cc === 90)) recordEvent({ kind: 'cc', cc: 90, val: value | 0 });
   const v = Math.max(0, Math.min(127, value | 0));
   midiSend([0xB0 | midiChannelByte(), cc & 0x7F, v], timestamp);
 }
 
-function sendPC(program, timestamp) {
+export function sendPC(program, timestamp) {
   midiSend([0xC0 | midiChannelByte(), program & 0x7F], timestamp);
 }
 
@@ -15,7 +25,7 @@ function sendPC(program, timestamp) {
 // Halts the pattern (CC20 = 0). First cancels any Program Change / SysEx still
 // waiting on a timer (see timers.js): those must never reach a halted MuRF.
 // Returns the names of whatever was cancelled.
-function haltPattern() {
+export function haltPattern() {
   const cancelled = cancelPendingJobs();
   state.clock.halted = true;
   state.clock.haltedAt = performance.now();
@@ -28,7 +38,7 @@ function haltPattern() {
 function cancelledNote(names) {
   return names.length ? ' — cancelled ' + names.join(', ') : '';
 }
-function pauseAll() {
+export function pauseAll() {
   clockStopDevice();
   const cancelled = haltPattern();
   flashBtn('btnPauseAll');
@@ -56,7 +66,7 @@ function resetTransportAndState() {
   }
   if (state.sequencer) seqStopSilent();
 }
-function resetAll() {
+export function resetAll() {
   // No Program Change, ever - this is the general-purpose kill switch,
   // usable mid-performance without a chain in play, and it shouldn't
   // yank the MuRF onto slot 2 just because a chain happens to be set.
@@ -71,7 +81,7 @@ function resetAll() {
   updateClockReadout();
   updateChainChrome();
 }
-function resetLists() {
+export function resetLists() {
   cancelPendingJobs();
   resetTransportAndState();
   let parkingChain = false;
@@ -98,29 +108,29 @@ function resetLists() {
   updateClockReadout();
   updateChainChrome();
 }
-function unstickPerfUi() {
-  if (typeof perfHeld !== 'undefined') perfHeld.clear();
+export function unstickPerfUi() {
+  perfHeld.clear();
   document.querySelectorAll('#keyboard .key, #view-stack .key').forEach(el => {
     const n = parseInt(el.dataset.note, 10);
-    if (typeof perfLatched !== 'undefined' && perfLatched.has(n)) return;
+    if (perfLatched.has(n)) return;
     el.classList.remove('active');
   });
 }
-function sendStep108() {
+export function sendStep108() {
   state.clock.seqStep = (state.clock.seqStep || 0) + 1;
   pulseNote(MURF_NOTE_STEP);
   setStatus('Stop pattern (108)');
   updatePlayheads();
 }
-function ticksPerStep() {
+export function ticksPerStep() {
   const d = CLOCK_DIVS[state.clock.div] || CLOCK_DIVS[10];
   return Math.max(1, d.ticks || TICKS_PER_QUARTER);
 }
-function followerCol(band) {
+export function followerCol(band) {
   const len = Math.max(1, state.pattern.bands[band].length || 1);
   return ((state.clock.seqStep || 0) % len) + 1;
 }
-function updatePlayheads() {
+export function updatePlayheads() {
   document.querySelectorAll('.cell.playhead').forEach(el => el.classList.remove('playhead'));
   if (!state.follow) return;
   for (let b = 0; b < 8; b++) {
@@ -129,7 +139,7 @@ function updatePlayheads() {
     if (cell) cell.classList.add('playhead');
   }
 }
-function setFollow(on) {
+export function setFollow(on) {
   state.follow = !!on;
   document.body.classList.toggle('following', state.follow);
   const btn = document.getElementById('btnFollow');
@@ -146,18 +156,18 @@ function setFollow(on) {
   updatePlayheads();
   setStatus(state.follow ? 'Step follower on — grid locked' : 'Step follower off');
 }
-function sendNoteOn(note, vel = 100, timestamp) {
+export function sendNoteOn(note, vel = 100, timestamp) {
   if (state.clock && state.clock.recording) recordEvent({ kind: 'on', note: note & 0x7F, vel: vel & 0x7F });
   midiSend([0x90 | midiChannelByte(), note & 0x7F, vel & 0x7F], timestamp);
 }
 
-function sendNoteOff(note, timestamp) {
+export function sendNoteOff(note, timestamp) {
   if (state.clock && state.clock.recording) recordEvent({ kind: 'off', note: note & 0x7F });
   midiSend([0x80 | midiChannelByte(), note & 0x7F, 0], timestamp);
 }
 // The MuRF takes two command notes as a short pulse: Step (advance the
 // pattern, or stop it) and reset-the-pattern-clock.
-function pulseNote(note, vel = 100) {
+export function pulseNote(note, vel = 100) {
   sendNoteOn(note, vel);
   setTimeout(() => sendNoteOff(note), MURF_COMMAND_GATE_MS);
 }
@@ -181,7 +191,7 @@ function trimSysex(bytes) {
   if (start >= 0 && end > start) return new Uint8Array(a.slice(start, end + 1));
   return bytes instanceof Uint8Array ? bytes : new Uint8Array(a);
 }
-function sendSysex(bytes) {
+export function sendSysex(bytes) {
   if (!state.output) {
     setStatus('No MIDI port selected');
     return;

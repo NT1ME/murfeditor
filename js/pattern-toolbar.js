@@ -1,7 +1,16 @@
 // Pattern toolbar and the pattern editor's keyboard commands.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- Pattern toolbar ----------
+
+import { persistSession, pushUndo, redo, state, undo } from './state.js';
+import { setStatus } from './midi-io.js';
+import { setFollow } from './output.js';
+import { buildPatternSysex, maybeAutoSend, sendCurrentPattern } from './pattern-sysex.js';
+import { buildBandMeta, buildGrid, renderGridCells } from './pattern-grid.js';
+import { flashBtn } from './performance.js';
+import { loadRows, refreshLibrarySelect, saveLibraryDump, writeRows } from './library.js';
+import { collapseSelection, openConfirm, openNameModal } from './tabs-and-focus.js';
+
 function initPatternSettings() {
   const slot = document.getElementById('patternSlot');
   for (let i = 1; i <= 24; i++) {
@@ -180,7 +189,7 @@ function applyGridZoom() {
   const grid = document.getElementById('patternGrid');
   if (grid) grid.style.setProperty('--cell', gridZoom + 'px');
 }
-function fitVisibleSteps(n) {
+export function fitVisibleSteps(n) {
   state.visibleSteps = n;
   buildGrid();
   const wrap = document.querySelector('.grid-wrap');
@@ -307,7 +316,7 @@ function initBandClipboard() {
   });
 }
 
-function refreshRowSelect() {
+export function refreshRowSelect() {
   const sel = document.getElementById('rowLibrary');
   if (!sel) return;
   const keep = sel.value;
@@ -563,7 +572,7 @@ function initSyxFiles() {
   });
 }
 
-function initPatternToolbar() {
+export function initPatternToolbar() {
   initPatternSettings();
   initPatternActions();
   initSelectionButtons();

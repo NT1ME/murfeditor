@@ -1,5 +1,4 @@
 // External Clock Sync: follow another device's MIDI clock, optional relay.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- External Clock Sync (Sync role, MIDI tab) ----------
 // System Realtime bytes (Clock/Start/Continue/Stop) are a single byte
@@ -7,7 +6,14 @@
 // as "the clock on channel N" to filter by. Filtering instead happens
 // by message type (checked below) and by which input port(s) have Sync
 // checked, same as Track governs Note/CC passthrough for Map External.
-function setClockSource(src) {
+
+import { TICKS_PER_QUARTER } from './constants.js';
+import { state } from './state.js';
+import { setStatus } from './midi-io.js';
+import { armClockOn, clockPlay, clockStopDevice, clockTick, sendClockAt, setClockArmed, startTimer, tickMsForBpm } from './clock.js';
+import { seqOnTick } from './sequencer.js';
+
+export function setClockSource(src) {
   const c = state.clock;
   const was = c.source;
   c.source = src;
@@ -51,7 +57,7 @@ function startExtClockWatchdog() {
 function stopExtClockWatchdog() {
   if (state.clock.extWatchdog) { clearInterval(state.clock.extWatchdog); state.clock.extWatchdog = null; }
 }
-function onExternalClockMessage(portId, e) {
+export function onExternalClockMessage(portId, e) {
   const roles = state.midiInputRoles[portId];
   if (!roles || !roles.sync) return;
   const data = e.data;
@@ -102,7 +108,7 @@ function onExternalClockMessage(portId, e) {
     clockStopDevice();
   }
 }
-function setExtRelayToOutput(on) {
+export function setExtRelayToOutput(on) {
   const c = state.clock;
   c.relayToOutput = !!on;
   const btn = document.getElementById('btnExtRelay');

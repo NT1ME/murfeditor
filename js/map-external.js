@@ -1,5 +1,4 @@
 // Map External: learn and apply mappings from external controllers.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- External MIDI controller mapping (Map External / MIDI tab) ----------
 // Independent from the digit-key Map mode above: this listens to whatever
@@ -8,6 +7,17 @@
 // action buttons), regardless of which app tab is on screen - the target
 // elements always exist in the DOM, tabs only hide them with CSS. Learned
 // mappings and port roles persist across reloads.
+
+import { MIDI_MAP_LIBRARY_KEY, MIDI_ROLES_KEY, REMOTE_MAP_KEY, storageRead, storageWrite } from './storage.js';
+import { state } from './state.js';
+import { setStatus } from './midi-io.js';
+import { isMidiLogTabActive, midiLog, midiLogTime, renderMidiLogEntry, updateMidiLogCount } from './midi-log.js';
+import { onExternalClockMessage, setClockSource } from './external-clock.js';
+import { renderMappingsTable, renderMidiTab } from './midi-tab.js';
+import { modeOfNote, performExternalNoteOff, performExternalNoteOn } from './performance.js';
+import { openConfirm, openNameModal } from './tabs-and-focus.js';
+import { divisionIndexForCC, requestDivision } from './clock.js';
+
 const attachedInputIds = new Set();
 const remoteEdgeState = {}; // key -> last received value, for rising-edge detection on plain action buttons
 // While applyRemoteMapping fires a real el.click() to reuse a button's
@@ -18,19 +28,19 @@ const remoteEdgeState = {}; // key -> last received value, for rising-edge detec
 // arm-listener only for that one synthetic click.
 let suppressMapExternalIntercept = false;
 
-function saveMidiRoles() {
+export function saveMidiRoles() {
   storageWrite(MIDI_ROLES_KEY, { input: state.midiInputRoles, output: state.midiOutputRoles });
 }
-function loadMidiRoles() {
+export function loadMidiRoles() {
   const parsed = storageRead(MIDI_ROLES_KEY, null);
   if (!parsed) return;
   state.midiInputRoles = parsed.input || {};
   state.midiOutputRoles = parsed.output || {};
 }
-function saveRemoteMappings() {
+export function saveRemoteMappings() {
   storageWrite(REMOTE_MAP_KEY, state.remoteMappings);
 }
-function loadRemoteMappings() {
+export function loadRemoteMappings() {
   state.remoteMappings = storageRead(REMOTE_MAP_KEY, {});
 }
 // Named, standalone mapping presets - separate from the single "current"
@@ -42,7 +52,7 @@ function loadMidiMapLibrary() {
 function writeMidiMapLibrary(lib) {
   storageWrite(MIDI_MAP_LIBRARY_KEY, lib);
 }
-function refreshMidiMapLibrarySelect() {
+export function refreshMidiMapLibrarySelect() {
   const sel = document.getElementById('midiMapLibrary');
   if (!sel) return;
   const lib = loadMidiMapLibrary();
@@ -56,11 +66,11 @@ function refreshMidiMapLibrarySelect() {
   });
   if (cur && lib[cur]) sel.value = cur;
 }
-function ensurePortRoles(map, id) {
+export function ensurePortRoles(map, id) {
   if (!map[id]) map[id] = { track: false, sync: false, remote: false };
   return map[id];
 }
-function isMidiTabActive() {
+export function isMidiTabActive() {
   const v = document.getElementById('view-midi');
   return !!(v && v.classList.contains('active'));
 }
@@ -77,7 +87,7 @@ function findMatchingOutputId(portName) {
   return null;
 }
 
-function attachExternalInputListeners() {
+export function attachExternalInputListeners() {
   if (!state.midiAccess) return;
   for (const input of state.midiAccess.inputs.values()) {
     if (attachedInputIds.has(input.id)) continue;
@@ -94,7 +104,7 @@ function attachExternalInputListeners() {
   setClockSource(anySync ? 'external' : 'internal');
 }
 
-const MAP_EXTERNAL_EXCLUDED_IDS = new Set(['btnMapMode', 'btnMapExternal', 'btnHelpHints', 'raAbsBtn', 'raRelBtn', 'raCloseBtn']);
+export const MAP_EXTERNAL_EXCLUDED_IDS = new Set(['btnMapMode', 'btnMapExternal', 'btnHelpHints', 'raAbsBtn', 'raRelBtn', 'raCloseBtn']);
 function isMappableTarget(el) {
   if (!el || !el.id) return false;
   if (el.tagName === 'INPUT' && el.type === 'range' && el.classList.contains('cc-slider')) return true;
@@ -230,7 +240,7 @@ function initMapLibrary() {
   });
 }
 
-function initMapExternal() {
+export function initMapExternal() {
   initMapLearn();
   initRelAbsToast();
   initMapLibrary();
@@ -267,7 +277,7 @@ function currentControlValue(controlId, kind) {
   return null;
 }
 
-function sendMappingFeedback(controlId, value) {
+export function sendMappingFeedback(controlId, value) {
   if (!state.midiAccess) return;
   for (const key in state.remoteMappings) {
     const m = state.remoteMappings[key];

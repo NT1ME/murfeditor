@@ -1,7 +1,24 @@
 // Start-up: boot() and the first call.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
-function boot() {
+import { applySnapshot, persistSession, restoreSession, state } from './state.js';
+import { initMIDI, refreshPorts, selectPort, setStatus } from './midi-io.js';
+import { initMidiLog } from './midi-log.js';
+import { initMapExternal } from './map-external.js';
+import { buildGrid } from './pattern-grid.js';
+import { initMainControls } from './main-controls.js';
+import { initPatternToolbar } from './pattern-toolbar.js';
+import { initGlobalResets, initKeyboard, initPerfComputerKeys, initStack } from './performance.js';
+import { initFactoryPresets } from './library.js';
+import { initConfirm, initTabs } from './tabs-and-focus.js';
+import { initMapAndHelp } from './help-and-hints.js';
+import { initClock } from './clock.js';
+import { initShortcuts } from './shortcuts.js';
+import { initSequencer } from './sequencer.js';
+import { initPlaylist } from './playlist-init.js';
+import { APP_BUILD } from './version.js';
+
+
+export function boot() {
   document.getElementById('buildStamp').textContent = 'build ' + APP_BUILD.date + ' · ' + APP_BUILD.commit;
   const saved = restoreSession();
   if (saved && saved.pattern) {
@@ -54,5 +71,3 @@ function boot() {
 
   setStatus('MIDI MuRF Editor v3.0 — playlist ready');
 }
-
-boot();

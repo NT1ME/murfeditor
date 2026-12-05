@@ -4,6 +4,18 @@ What changed, newest first. The app is deployed from `main` on GitHub Pages;
 `npm run stamp` writes the build time and commit shown at the right of the
 status bar, so you can tell which version a page is running.
 
+## Unreleased
+
+- **Safer Halt:** Halt, Pause All, Reset All and Reset Lists now cancel a Set
+  chain, dump queue or Send state that is still waiting to send. Before, a
+  late Program Change or pattern dump could land on the halted MuRF, which can
+  lock up its MIDI input. The status bar says what was cancelled.
+- **Shortcut fix:** Cmd + a letter no longer also triggers that letter's own
+  shortcut (for example Cmd+B in a number box toggled Bypass, Cmd+P sent the
+  pattern as well as opening Print).
+- Code is now ES modules with explicit imports and exports; the page must be
+  served over http(s) (GitHub Pages or a local server), not opened from disk.
+
 ## 2026-12-05
 
 Internal cleanup only; the app should behave exactly as before.

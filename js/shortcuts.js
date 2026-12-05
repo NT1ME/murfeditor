@@ -1,8 +1,19 @@
 // Global keyboard shortcuts.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // True when the key press is going into a text or number box, where letters
 // and most shortcuts must be left alone.
+
+import { persistSession, pushUndo, redo, state, undo } from './state.js';
+import { setStatus } from './midi-io.js';
+import { haltPattern, pauseAll, resetAll, resetLists, sendStep108, setFollow } from './output.js';
+import { maybeAutoSend, sendCurrentPattern } from './pattern-sysex.js';
+import { buildBandMeta, buildGrid, renderGridCells } from './pattern-grid.js';
+import { activeTab, flashBtn, setPerfMode, spanRange } from './performance.js';
+import { clearArmed, collapseSelection, commitIfValueBox, controlInFocus, currentFocusEl, cycleAppTab, flattenFocus, focusControl, focusGrid, pageSections, resolveEls } from './tabs-and-focus.js';
+import { applyKbdHints, loadDigitMap, writeDigitMap } from './help-and-hints.js';
+import { CLOCK_DIVS, applyDivision, bumpBpm, clockPlay, clockStopDevice, cycleDivBank, jumpBankSlot, mapCustomSlot, punchOut, toggleClockArm } from './clock.js';
+import { seqResizeFocusedBlock } from './sequencer.js';
+
 function isTextEntry(el) {
   if (!el) return false;
   const tag = el.tagName || '';
@@ -527,7 +538,7 @@ function handlePlainKeys(e, k) {
   }
 }
 
-function initShortcuts() {
+export function initShortcuts() {
   document.addEventListener('keydown', (e) => {
     for (const sc of GLOBAL_SHORTCUTS) {
       if (sc.when(e)) { e.preventDefault(); sc.run(e); return; }

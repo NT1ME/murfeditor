@@ -95,4 +95,13 @@ has gone out at the exact right time with the exact right content — so
 treat it as a known hardware quirk to work around (a second Pause press
 usually resolves it) rather than a bug to chase in the software.
 
+**Halting cancels anything still waiting to send.** Set chain, the dump queue
+and Send state finish on a timer: Set chain waits for the clock and spaces its
+dumps out, and Send state sends its Program Change and pattern after the Main
+values. If you press Halt, Pause All, Reset All or Reset Lists while one of
+those is still waiting, the app cancels it, so no late Program Change or dump
+reaches the halted MuRF. The status bar says what was cancelled (for example
+`Reset all — cancelled Set chain / dumps`). Run Set chain or Send state again
+when you're ready.
+
 ---

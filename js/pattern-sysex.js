@@ -1,8 +1,12 @@
 // Building the pattern SysEx dump.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- SysEx Pattern Generator (proven format) ----------
-function buildPatternSysex() {
+
+import { state } from './state.js';
+import { setStatus } from './midi-io.js';
+import { sendSysex } from './output.js';
+
+export function buildPatternSysex() {
   // Header: 0081NN
   const slot = state.pattern.slot; // 1-24
   const nn = slot.toString(16).toUpperCase().padStart(2, '0');
@@ -39,7 +43,7 @@ function buildPatternSysex() {
   return new Uint8Array(msg);
 }
 
-function sendCurrentPattern() {
+export function sendCurrentPattern() {
   try {
     const syx = buildPatternSysex();
     sendSysex(syx);
@@ -48,6 +52,6 @@ function sendCurrentPattern() {
   }
 }
 
-function maybeAutoSend() {
+export function maybeAutoSend() {
   if (state.autoSend) sendCurrentPattern();
 }

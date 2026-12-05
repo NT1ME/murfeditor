@@ -1,8 +1,12 @@
 // Pattern grid: rendering cells, pointer editing, band lengths.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- Pattern Grid UI ----------
-function buildGrid() {
+
+import { BAND_FREQ_TOP_TO_BOTTOM, persistSession, pushUndo, state } from './state.js';
+import { followerCol } from './output.js';
+import { maybeAutoSend } from './pattern-sysex.js';
+
+export function buildGrid() {
   renderGridCells();
   if (!document.activeElement || !document.activeElement.closest || !document.activeElement.closest('#bandMeta')) {
     buildBandMeta();
@@ -16,7 +20,7 @@ function setStepReadout(step) {
 function updateStepReadoutFromCaret() {
   setStepReadout(state.focusedStep || 1);
 }
-function renderGridCells() {
+export function renderGridCells() {
   const grid = document.getElementById('patternGrid');
   grid.innerHTML = '';
   const vis = state.visibleSteps || 64;
@@ -92,7 +96,7 @@ function renderGridCells() {
   }
 }
 
-function buildBandMeta() {
+export function buildBandMeta() {
   const wrap = document.getElementById('bandMeta');
   wrap.innerHTML = '';
   for (let b = 0; b < 8; b++) {

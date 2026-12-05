@@ -1,5 +1,4 @@
 // Sequencer (note/CC grid) and its playback.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- Sequencer (Note/CC) ----------
 // Pulses and block starts/lengths are stored as ABSOLUTE clock ticks (24 per
@@ -9,6 +8,14 @@
 // freeform 22nd at 1 raw tick. A 64th is 1.5 ticks, so its grid alternates 1
 // and 2 ticks when rounded; that is inherent to a 24-ppqn clock, and the Free
 // division exists to cover that gap.
+
+import { SEQ_TRIGGER_GATE_MS } from './constants.js';
+import { state } from './state.js';
+import { setStatus } from './midi-io.js';
+import { sendCC, sendNoteOff, sendNoteOn } from './output.js';
+import { NOTE_MAPS } from './performance.js';
+import { clockPlay, punchOut, tickMsForBpm } from './clock.js';
+
 const SEQ_BASE_DIVISIONS = [
   { name: '64th', ticks: 1.5 },
   { name: '32nd', ticks: 3 },
@@ -180,7 +187,7 @@ function seqCellClick(band, col, shiftKey, altKey) {
 // Option+Left/Right grows or shrinks the focused block by one step,
 // from whichever end the resize doesn't collide with; blocked (no-op)
 // if growth would run into other content on the same band.
-function seqResizeFocusedBlock(dir) {
+export function seqResizeFocusedBlock(dir) {
   const sq = state.sequencer;
   const fb = sq.focusedBlock;
   if (!fb) { setStatus('Option+click a block first to focus it'); return; }
@@ -220,7 +227,7 @@ function seqSetView(view) {
   else if (hint) seqSetMode(state.sequencer.mode);
 }
 
-function renderSeqGrid() {
+export function renderSeqGrid() {
   const grid = document.getElementById('seqGrid');
   if (!grid) return;
   const sq = state.sequencer;
@@ -392,7 +399,7 @@ function seqClearAll() {
 // Shared by seqStop() and every other "stop everything" path
 // (clockStopDevice, resetTransportAndState, project load) - no status
 // message of its own, since those callers set their own.
-function seqStopSilent() {
+export function seqStopSilent() {
   const sq = state.sequencer;
   sq.running = false;
   sq.activeSustainBands.forEach(b => sendNoteOff(NOTE_MAPS.sustained[b]));
@@ -400,12 +407,12 @@ function seqStopSilent() {
   sq.activeMuteBands.forEach(b => sendNoteOff(NOTE_MAPS.mute[b]));
   sq.activeMuteBands = [];
 }
-function seqStop() {
+export function seqStop() {
   seqStopSilent();
   setStatus('Sequencer stopped');
 }
 
-function seqPlay() {
+export function seqPlay() {
   const sq = state.sequencer;
   sq.running = true;
   if (!state.clock.running) {
@@ -429,7 +436,7 @@ function seqPlay() {
 // tick a step boundary" isn't well-defined the way it would be at a
 // fixed integer resolution. Pulses/block edges are always stored as
 // already-rounded integer ticks, so a plain membership check is exact.
-function seqOnTick() {
+export function seqOnTick() {
   const sq = state.sequencer;
   if (!sq.running) return;
   // A SysEx dump (e.g. from Set Chain) may be physically in flight -
@@ -486,7 +493,7 @@ function seqOnTick() {
   });
 }
 
-function initSequencer() {
+export function initSequencer() {
   document.getElementById('btnSeqViewTrigSus')?.addEventListener('click', () => seqSetView('trigsus'));
   document.getElementById('btnSeqViewMute')?.addEventListener('click', () => seqSetView('mute'));
   document.getElementById('btnSeqModeTrigger')?.addEventListener('click', () => seqSetMode('trigger'));

@@ -1,7 +1,12 @@
 // MIDI tab rendering: ports, roles, mappings table.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
-function renderMidiTab() {
+import { persistSession, state } from './state.js';
+import { selectPort, setStatus } from './midi-io.js';
+import { ensurePortRoles, refreshMidiMapLibrarySelect, saveMidiRoles, saveRemoteMappings } from './map-external.js';
+import { setClockSource } from './external-clock.js';
+
+
+export function renderMidiTab() {
   if (!state.midiAccess) {
     const msg = '<div class="midi-port-empty">MIDI not available yet — Web MIDI failed, was denied, or hasn\'t finished asking permission. Try Refresh in the header MIDI cluster.</div>';
     const inEl = document.getElementById('midiInputPorts');
@@ -76,7 +81,7 @@ function renderMidiTab() {
   refreshMidiMapLibrarySelect();
 }
 
-function renderMappingsTable() {
+export function renderMappingsTable() {
   const wrap = document.getElementById('midiMappingsList');
   if (!wrap) return;
   const keys = Object.keys(state.remoteMappings);

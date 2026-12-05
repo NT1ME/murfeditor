@@ -1,7 +1,15 @@
 // Main tab controls (sliders, toggles, one-shots).
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- Main tab controls ----------
+
+import { state } from './state.js';
+import { midiSend, setStatus } from './midi-io.js';
+import { sendMappingFeedback } from './map-external.js';
+import { sendCC, sendPC, updatePlayheads } from './output.js';
+import { flashBtn } from './performance.js';
+import { toggleMidiValue } from './library.js';
+import { recordEvent, updateClockReadout } from './clock.js';
+
 function initProgramAndChannel() {
   // Program change list
   const pc = document.getElementById('pcPattern');
@@ -119,7 +127,7 @@ function initMainReset() {
   });
 }
 
-function initMainControls() {
+export function initMainControls() {
   initProgramAndChannel();
   initMainSliders();
   initMainToggles();

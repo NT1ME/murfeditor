@@ -1,11 +1,15 @@
 // Central state object, undo/redo history, session persistence.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ============================================================
 // MIDI MuRF Editor — Foundation
 // ============================================================
 
-const state = {
+import { SESSION_KEY, storageRead, storageWrite } from './storage.js';
+import { setStatus } from './midi-io.js';
+import { buildGrid } from './pattern-grid.js';
+
+
+export const state = {
   // Long-running sends in flight; while set, other sends wait or refuse.
   busy: { dumps: false, setChain: false, panel: false },
   midiAccess: null,
@@ -115,7 +119,7 @@ const undoStack = [];
 const redoStack = [];
 let undoLock = false;
 
-const BAND_FREQ_TOP_TO_BOTTOM = [
+export const BAND_FREQ_TOP_TO_BOTTOM = [
   ['1.8 kHz', '3.4 kHz'],
   ['1.2 kHz', '2.2 kHz'],
   ['775 Hz', '1.5 kHz'],
@@ -137,7 +141,7 @@ function snapshotPattern() {
   };
 }
 
-function applySnapshot(snap) {
+export function applySnapshot(snap) {
   if (!snap) return;
   state.pattern.slot = snap.slot;
   state.pattern.lfo = snap.lfo;
@@ -151,7 +155,7 @@ function applySnapshot(snap) {
   if (lfoEl) lfoEl.value = snap.lfo;
 }
 
-function pushUndo() {
+export function pushUndo() {
   if (undoLock) return;
   undoStack.push(snapshotPattern());
   if (undoStack.length > 60) undoStack.shift();
@@ -159,7 +163,7 @@ function pushUndo() {
   persistSession();
 }
 
-function undo() {
+export function undo() {
   if (!undoStack.length) return;
   redoStack.push(snapshotPattern());
   undoLock = true;
@@ -170,7 +174,7 @@ function undo() {
   setStatus('Undo');
 }
 
-function redo() {
+export function redo() {
   if (!redoStack.length) return;
   undoStack.push(snapshotPattern());
   undoLock = true;
@@ -181,7 +185,7 @@ function redo() {
   setStatus('Redo');
 }
 
-function persistSession() {
+export function persistSession() {
   const portSel = document.getElementById('midiPort');
   storageWrite(SESSION_KEY, {
     channel: state.channel,
@@ -191,6 +195,6 @@ function persistSession() {
   });
 }
 
-function restoreSession() {
+export function restoreSession() {
   return storageRead(SESSION_KEY, null);
 }

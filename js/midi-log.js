@@ -1,5 +1,4 @@
 // The MIDI activity log (Log tab).
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- MIDI activity log (Log tab) ----------
 // Deliberately fed only from midiSend(), which Program Change, Control
@@ -7,13 +6,16 @@
 // and note on/off bypass midiSend entirely (they go straight to
 // state.output.send for timestamp precision), so they never reach this
 // log - no separate filtering needed to keep clock floods out of it.
-const midiLog = { entries: [], max: 2000 };
+
+import { setStatus } from './midi-io.js';
+
+export const midiLog = { entries: [], max: 2000 };
 const MIDI_LOG_CC_NAMES = { 9: 'Division', 89: 'Clock Sync', 90: 'Pattern Reset' };
 function midiLogCcName(cc) {
   if (cc >= 20 && cc <= 27) return 'Halt/Filter ' + (cc - 19) + ' Lvl';
   return MIDI_LOG_CC_NAMES[cc] || null;
 }
-function midiLogTime() {
+export function midiLogTime() {
   const d = new Date();
   const p = (n, w) => String(n).padStart(w || 2, '0');
   return p(d.getHours()) + ':' + p(d.getMinutes()) + ':' + p(d.getSeconds()) + '.' + p(d.getMilliseconds(), 3);
@@ -42,7 +44,7 @@ function describeMidiOut(bytes) {
   }
   return null; // not one of the message types this log tracks
 }
-function logMidiOut(bytes) {
+export function logMidiOut(bytes) {
   // No DOM work unless the Log tab is on screen. This runs inline in midiSend(),
   // on the same thread as the clock loop, which treats a long main-thread stall as
   // "the clock disappeared" and drops the backlog (see startTimer()). Building
@@ -55,11 +57,11 @@ function logMidiOut(bytes) {
   if (entries.length > midiLog.max) entries.shift();
   if (isMidiLogTabActive()) { renderMidiLogEntry(entries[entries.length - 1]); updateMidiLogCount(); }
 }
-function isMidiLogTabActive() {
+export function isMidiLogTabActive() {
   const v = document.getElementById('view-log');
   return !!(v && v.classList.contains('active'));
 }
-function renderMidiLogEntry(entry) {
+export function renderMidiLogEntry(entry) {
   const list = document.getElementById('midiLogList');
   if (!list) return;
   const empty = list.querySelector('.empty');
@@ -72,7 +74,7 @@ function renderMidiLogEntry(entry) {
   list.appendChild(row);
   list.scrollTop = list.scrollHeight;
 }
-function renderMidiLogAll() {
+export function renderMidiLogAll() {
   const list = document.getElementById('midiLogList');
   if (!list) return;
   if (!midiLog.entries.length) {
@@ -83,7 +85,7 @@ function renderMidiLogAll() {
   }
   updateMidiLogCount();
 }
-function updateMidiLogCount() {
+export function updateMidiLogCount() {
   const el = document.getElementById('midiLogCount');
   if (el) el.textContent = midiLog.entries.length + ' entr' + (midiLog.entries.length === 1 ? 'y' : 'ies');
 }
@@ -105,7 +107,7 @@ function copyMidiLog() {
     setStatus('Clipboard not available in this browser');
   }
 }
-function initMidiLog() {
+export function initMidiLog() {
   const copyBtn = document.getElementById('btnMidiLogCopy');
   const clearBtn = document.getElementById('btnMidiLogClear');
   if (copyBtn) copyBtn.addEventListener('click', copyMidiLog);

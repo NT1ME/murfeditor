@@ -1,5 +1,13 @@
 // Playlist page wiring (event handlers).
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
+
+import { HALT_SETTLE_MS } from './constants.js';
+import { state } from './state.js';
+import { setStatus } from './midi-io.js';
+import { resetLists } from './output.js';
+import { refreshLibrarySelect, writeLibrary } from './library.js';
+import { openConfirm } from './tabs-and-focus.js';
+import { applyPlaylistSnap, dropChain, ensurePlRows, exportPlaylistFile, fillPlClipCount, importPlaylistFile, loadListLibrary, refreshPlListSelect, refreshPlaylistMenus, renderPlaylist, sendDumpAll, sendDumpRow, setChainNow, snapshotPlaylist, updateChainChrome, usedDumpSlots, writeListLibrary } from './playlist.js';
+
 
 function initPlaylistRows() {
   const rc = document.getElementById('plRowCount');
@@ -169,7 +177,7 @@ function initPlaylistLibrary() {
   });
 }
 
-function initPlaylist() {
+export function initPlaylist() {
   initPlaylistRows();
   initPlaylistModes();
   initPlaylistLibrary();

@@ -39,42 +39,33 @@ See `ARCHITECTURE.md` for how the code is laid out today.
 - README split: a short front page plus seven focused manuals in `docs/`; links checked.
 - Build stamp in the status bar (`npm run stamp` before shipping); project files carry a
   version and say so when opened by an older app.
+- ES modules: `index.html` loads `js/main.js`; every file imports what it uses
+  and exports what others need; lint checks each file as a strict module.
+- Shared "busy" flags moved into `state.busy`.
+- Pending MIDI work (Set chain, dump queue, end of Send state) runs in job
+  groups (`timers.js`) that a Halt cancels together. This fixed a real hazard:
+  a Halt during those let a late Program Change / SysEx reach a halted MuRF.
+- Shortcut tests check real effects; that found and fixed Cmd+letter leaking
+  into the single-letter shortcuts (Cmd+B toggled Bypass in a number box).
 - `ARCHITECTURE.md`: file map, tick and send flow, MuRF quirks, "where to start".
 
-## Next (worth doing, in this order)
-
-Do these only after the current version has been tried on the real MuRF.
+## Next (optional; nothing here is urgent)
 
 ### 1. Finish the shortcut table
-The transport and Cmd shortcuts are tables with a test per entry; the rest of
-the keyboard handler is now six named steps (`handleTabKey` and friends) rather
-than one 380-line function. Remaining: the single-key pattern shortcuts could
-be converted to the same `{ when, run, help }` shape, which would let the
+The transport and Cmd shortcuts are tables with a test per entry, and the rest
+of the keyboard handler runs as named steps. The single-key pattern shortcuts
+could move into the same `{ when, run, help }` shape, which would let the
 manual and the `?` overlay be generated from the `help` text so they can't
-drift. They have drifted before (Cmd+Tab, `?` hold vs toggle, Step-mode key).
+drift apart (they have before: Cmd+Tab, `?` hold vs toggle, Step-mode key).
 
-### 2. One scheduler for timers
-About 25 `setTimeout` and 2 `setInterval` calls have no shared owner. Anything
-that can be pending when you press Stop, Reset or load a project (held division,
-staggered panel sends, dump queue, watchdog) should register with one scheduler
-that can cancel everything at once. Removes a class of "something fired after I
-stopped" bugs. Touches timing, so test on hardware.
-
-### 3. Real ES modules
-The split into files gave structure but not isolation: any file can still call
-or overwrite anything. `<script type="module">` with explicit `import`/`export`
-would fix that and make the dependency graph visible. Large change (about 300
-functions), and the tests currently reach into globals, so do it one leaf file
-at a time with the tests green after each.
-
-### 4. Remaining small things
+### 2. Small things
 - `applyProject` (~100 lines) could become a list of load steps.
-- Sequencer grid isn't saved with the project. That's a feature decision (save
-  it, or say so in the UI), not a cleanup.
+- The Sequencer grid isn't saved with the project. That's a feature decision
+  (save it, or say so in the UI), not a cleanup.
 - Division feedback to the device is only worth doing if the Max device grows a
   display.
 - Release habit: tag a release (`git tag v0.x`) once something is confirmed on
-  the real box, and keep `main` for confirmed states.
+  the real box.
 
 ## Considered and deliberately not done
 

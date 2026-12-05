@@ -1,32 +1,44 @@
 // Pattern/panel library, Send panel / Send state, factory presets.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // Pattern library in this browser (localStorage).
 // Name comes from the .syx filename. iCloud folder is the master archive.
-function loadLibrary() {
+
+import { LIBRARY_KEY, ROWS_KEY, storageRead, storageWrite } from './storage.js';
+import { PANEL_SEND_GAP_MS } from './constants.js';
+import { createJobGroup } from './timers.js';
+import { persistSession, pushUndo, state } from './state.js';
+import { setStatus } from './midi-io.js';
+import { sendCC } from './output.js';
+import { buildPatternSysex } from './pattern-sysex.js';
+import { buildGrid } from './pattern-grid.js';
+import { flashBtn } from './performance.js';
+import { openConfirm, openNameModal } from './tabs-and-focus.js';
+import { refreshPlaylistMenus } from './playlist.js';
+
+export function loadLibrary() {
   return storageRead(LIBRARY_KEY, {});
 }
 
-function writeLibrary(lib) {
+export function writeLibrary(lib) {
   return storageWrite(LIBRARY_KEY, lib);
 }
 
 // Named single-band rows (Save/Load Row on the pattern toolbar).
-function loadRows() {
+export function loadRows() {
   return storageRead(ROWS_KEY, {});
 }
 
-function writeRows(rows) {
+export function writeRows(rows) {
   return storageWrite(ROWS_KEY, rows);
 }
 
 
 
-function toggleMidiValue(cc, uiOn) {
+export function toggleMidiValue(cc, uiOn) {
   if (cc === 87 || cc === 68) return uiOn ? 0 : 127;
   return uiOn ? 127 : 0;
 }
-function toggleUiOn(cc, midiVal) {
+export function toggleUiOn(cc, midiVal) {
   if (cc === 87 || cc === 68) return (midiVal | 0) < 64;
   return (midiVal | 0) >= 64;
 }
@@ -34,7 +46,7 @@ function toggleUiOn(cc, midiVal) {
 // Same name in both: the project's version wins (it's what you asked to
 // see), and if yours differed it's kept as "<name> (before load)" so
 // nothing is lost. tally.n counts how many of those backups were made.
-function mergeNamed(current, incoming, tally) {
+export function mergeNamed(current, incoming, tally) {
   const out = Object.assign({}, current || {});
   Object.keys(incoming || {}).forEach(name => {
     if (name in out && JSON.stringify(out[name]) !== JSON.stringify(incoming[name])) {
@@ -45,7 +57,7 @@ function mergeNamed(current, incoming, tally) {
   });
   return out;
 }
-function snapshotPanel() {
+export function snapshotPanel() {
   const panel = Object.assign({}, state.ccs || {});
   document.querySelectorAll('[data-cc]').forEach(el => {
     const cc = String(el.dataset.cc);
@@ -56,7 +68,7 @@ function snapshotPanel() {
   state.ccs = Object.assign({}, panel);
   return panel;
 }
-function applyPanel(panel) {
+export function applyPanel(panel) {
   if (!panel) return;
   if (panel.channel) {
     state.channel = panel.channel;
@@ -88,12 +100,12 @@ function applyPanel(panel) {
 // here would arm the MuRF's clock sync behind the app's back).
 const PANEL_SEND_CCS = [1, 2, 3, 7, 8, 70, 68, 85, 86, 87];
 // The tail of Send panel / Send state (the PC and pattern dump come last).
-const panelJobs = createJobGroup('Send state', () => { state.busy.panel = false; });
+export const panelJobs = createJobGroup('Send state', () => { state.busy.panel = false; });
 // Returns false if it refused to send, else how many values it queued.
 // afterFn(release) runs once the last value has gone out and must call
 // release() when whatever it chains on is done too; with no afterFn it
 // releases itself.
-function sendPanelStaggered(afterFn) {
+export function sendPanelStaggered(afterFn) {
   if (!state.output) { setStatus('Pick a MIDI port first'); return false; }
   if (state.busy.panel) { setStatus('Panel send already in progress'); return false; }
   if (state.clock.halted) { setStatus('MuRF is halted - start the clock first'); return false; }
@@ -110,7 +122,7 @@ function sendPanelStaggered(afterFn) {
   panelJobs.later(() => { if (afterFn) afterFn(release); else release(); }, wait);
   return list.length;
 }
-function saveLibraryDump(name, bytes, slot) {
+export function saveLibraryDump(name, bytes, slot) {
   const lib = loadLibrary();
   let hex = '';
   for (let i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, '0');
@@ -118,7 +130,7 @@ function saveLibraryDump(name, bytes, slot) {
   writeLibrary(lib);
 }
 
-function hexToBytes(hex) {
+export function hexToBytes(hex) {
   const clean = String(hex).replace(/[^0-9a-fA-F]/g, '');
   const out = new Uint8Array(clean.length / 2);
   for (let i = 0; i < out.length; i++) out[i] = parseInt(clean.substr(i * 2, 2), 16);
@@ -151,7 +163,7 @@ function applyPayloadToGrid(payloadStr, slot) {
   buildGrid();
 }
 
-function refreshLibrarySelect() {
+export function refreshLibrarySelect() {
   const sel = document.getElementById('patternLibrary');
   if (!sel) return;
   const current = sel.value;
@@ -204,7 +216,7 @@ function loadLibraryItem(name) {
   setStatus('Loaded to grid: ' + name + ' (slot ' + sendAs + ', not sent)');
 }
 
-function initFactoryPresets() {
+export function initFactoryPresets() {
   const sendAs = document.getElementById('sendAsSlot');
   if (sendAs && !sendAs.options.length) {
     for (let i = 1; i <= 24; i++) {

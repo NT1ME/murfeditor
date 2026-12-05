@@ -1,12 +1,18 @@
 // Digit maps, keyboard hints, Map/Help panels.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- Boot ----------
+
+import { DIGITS_KEY, storageRead, storageWrite } from './storage.js';
+import { state } from './state.js';
+import { setStatus } from './midi-io.js';
+import { MAP_EXTERNAL_EXCLUDED_IDS } from './map-external.js';
+import { activeTab } from './performance.js';
+
 
 function loadDigitMapAll() {
   return storageRead(DIGITS_KEY, {});
 }
-function loadDigitMap() {
+export function loadDigitMap() {
   const all = loadDigitMapAll();
   const tab = activeTab() || 'pattern';
   if (all[tab] && typeof all[tab] === 'object' && !Array.isArray(all[tab])) return all[tab];
@@ -14,13 +20,13 @@ function loadDigitMap() {
   if (all['1'] || all['2']) return all;
   return all[tab] || {};
 }
-function writeDigitMap(obj) {
+export function writeDigitMap(obj) {
   const all = loadDigitMapAll();
   const tab = activeTab() || 'pattern';
   all[tab] = obj;
   storageWrite(DIGITS_KEY, all);
 }
-function applyKbdHints() {
+export function applyKbdHints() {
   const factory = {
     btnSendPattern: 'P', btnAutoSend: 'A', btnSeqWrite: 'N',
     btnUndo: '⌘Z', btnRedo: '⌘⇧Z',
@@ -49,7 +55,7 @@ function applyKbdHints() {
     if (el) el.setAttribute('data-kbd', inv[id]);
   });
 }
-function initMapAndHelp() {
+export function initMapAndHelp() {
   applyKbdHints();
   const mapBtn = document.getElementById('btnMapMode');
   const helpBtn = document.getElementById('btnHelpHints');

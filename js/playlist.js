@@ -1,5 +1,15 @@
 // Playlist, chains, clip rows and SysEx dump queue.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
+
+import { PLAYLIST_KEY, storageRead, storageWrite } from './storage.js';
+import { DIVISION_LOCK_DELAY_MS, DUMP_GAP_MS, HALT_SETTLE_MS, TICKS_PER_BAR, TICKS_PER_QUARTER } from './constants.js';
+import { createJobGroup } from './timers.js';
+import { state } from './state.js';
+import { setStatus } from './midi-io.js';
+import { haltPattern, sendNoteOff, sendPC, sendSysex, setFollow, ticksPerStep } from './output.js';
+import { releaseAllLatched } from './performance.js';
+import { hexToBytes, loadLibrary, refreshLibrarySelect, writeLibrary } from './library.js';
+import { applyDivision, clockPlay, clockStopDevice, lightPerfNote, playClipEvent, refreshClipSelect, sendRT, tickMsForBpm } from './clock.js';
+
 
 const LEGAL_SLOTS = [2,3,4,5,6,7,8,9,10,11,12,14,15,16,17,18,19,20,21,22,23,24];
 function emptyPlRow(_unused, i) {
@@ -9,7 +19,7 @@ function emptyPlRow(_unused, i) {
 function emptyClipRow() {
   return { name: '', bars: 4 };
 }
-function ensurePlRows() {
+export function ensurePlRows() {
   const p = state.playlist;
   if (!p.rows || !p.rows.length) p.rows = Array.from({ length: 22 }, emptyPlRow);
   while (p.rows.length < 22) p.rows.push(emptyPlRow(undefined, p.rows.length));
@@ -17,10 +27,10 @@ function ensurePlRows() {
   while (p.clipRows.length < 22) p.clipRows.push(emptyClipRow());
   if (p.clipCount == null) p.clipCount = 0;
 }
-function loadListLibrary() {
+export function loadListLibrary() {
   return storageRead(PLAYLIST_KEY, {});
 }
-function writeListLibrary(lib) {
+export function writeListLibrary(lib) {
   storageWrite(PLAYLIST_KEY, lib);
 }
 function longestFromHex(hex) {
@@ -89,7 +99,7 @@ function isTrigSustainNote(n) {
   n = n | 0;
   return (n >= 48 && n <= 60) || (n >= 72 && n <= 84);
 }
-function pcToSlot(slot, timestamp) {
+export function pcToSlot(slot, timestamp) {
   sendPC((slot | 0) - 1, timestamp);
 }
 function formatMusical(ticks) {
@@ -172,7 +182,7 @@ function fillSlotSelect(sel, value) {
   });
   sel.value = LEGAL_SLOTS.includes(+cur) ? cur : '12';
 }
-function refreshPlaylistMenus() {
+export function refreshPlaylistMenus() {
   renderPlaylist();
   refreshPlListSelect();
 }
@@ -192,7 +202,7 @@ function fillPatternSelect(sel, value) {
 function chainSlotForRow(i) {
   return LEGAL_SLOTS[i] || LEGAL_SLOTS[LEGAL_SLOTS.length - 1];
 }
-function usedDumpSlots(except) {
+export function usedDumpSlots(except) {
   const p = state.playlist;
   const used = new Set();
   for (let i = 0; i < p.rowCount; i++) {
@@ -261,7 +271,7 @@ function clipLoopTicks(clip) {
 }
 // A pass cut off by the end of its row (or by Stop) can leave a clip's
 // note-on without its note-off, so those are released explicitly.
-function releaseClipHeld() {
+export function releaseClipHeld() {
   const p = state.playlist;
   (p.clipHeld || []).forEach(n => { sendNoteOff(n); lightPerfNote(n, false); });
   p.clipHeld = [];
@@ -299,7 +309,7 @@ function clipFlag(row) {
     : 'clip ' + (have / TICKS_PER_BAR).toFixed(2) + ' bars in a ' + row.bars + ' bar row';
   return { text: text, cls: clean ? 'clean' : 'cut' };
 }
-function renderPlaylist() {
+export function renderPlaylist() {
   ensurePlRows();
   const p = state.playlist;
   const box = document.getElementById('plPatRows');
@@ -361,7 +371,7 @@ function renderPlaylist() {
   if (cc) cc.value = String(p.clipCount || 0);
   updateChainChrome();
 }
-function updateChainChrome() {
+export function updateChainChrome() {
   const p = state.playlist;
   document.getElementById('btnPlDump')?.classList.toggle('on', p.mode === 'dump');
   document.getElementById('btnPlChain')?.classList.toggle('on', p.mode === 'chain');
@@ -407,7 +417,7 @@ function updateChainChrome() {
     if (cnow) cnow.textContent = 'clips idle · ' + ctot + ' bars';
   }
 }
-function playlistOnTick() {
+export function playlistOnTick() {
   const p = state.playlist;
   if (!p.running && !p.clipRunning) return;
   if (p.running) p.patternTick = (p.patternTick || 0) + 1;
@@ -507,7 +517,7 @@ function finishClipList() {
   }
   updateChainChrome();
 }
-function rowDestSlot(idx) {
+export function rowDestSlot(idx) {
   const row = state.playlist.rows[idx];
   if (!row) return null;
   if (row.type === 'eqbass') return 1;
@@ -546,7 +556,7 @@ function playlistRowsReady() {
   }
   return true;
 }
-function setChainNow() {
+export function setChainNow() {
   const p = state.playlist;
   if (state.busy.setChain) { setStatus('Set Chain already in progress — wait'); return; }
   if (state.busy.dumps) { setStatus('Dumps still sending — wait'); return; }
@@ -632,7 +642,7 @@ function beginSetChainSequence() {
     });
   }, DIVISION_LOCK_DELAY_MS);
 }
-function dropChain(reason) {
+export function dropChain(reason) {
   const p = state.playlist;
   const was = !!(p.setChain || p.running);
   p.setChain = false;
@@ -641,7 +651,7 @@ function dropChain(reason) {
   updateChainChrome();
   setStatus(was ? ('Chain dropped — ' + reason) : reason);
 }
-function playlistOnPlay(fromStart) {
+export function playlistOnPlay(fromStart) {
   const p = state.playlist;
   const wantChain = p.mode === 'chain' && p.setChain && p.rowCount > 0;
   const wantClips = p.clipArmed !== false && (p.clipCount || 0) > 0 && p.clipRows.some((r, i) => i < p.clipCount && r && r.name);
@@ -679,7 +689,7 @@ function playlistOnPlay(fromStart) {
   firePlaylistClips();
   updateChainChrome();
 }
-function sendDumpRow(i) {
+export function sendDumpRow(i) {
   const p = state.playlist;
   if (i == null) i = p.selectedRow || 0;
   const row = p.rows[i];
@@ -687,7 +697,7 @@ function sendDumpRow(i) {
   dumpNameToSlot(row.patternName, row.slot);
   setStatus('Dumped row ' + (i + 1) + ' to slot ' + row.slot);
 }
-function sendDumpAll() {
+export function sendDumpAll() {
   const p = state.playlist;
   if (state.busy.dumps) { setStatus('Dumps still sending — wait'); return; }
   const seen = new Set();
@@ -707,7 +717,7 @@ function sendDumpAll() {
     setStatus('Dumped ' + jobs.length + ' pattern' + (jobs.length === 1 ? '' : 's'));
   });
 }
-function snapshotPlaylist() {
+export function snapshotPlaylist() {
   const p = state.playlist;
   const lib = loadLibrary();
   const patterns = {};
@@ -733,7 +743,7 @@ function snapshotPlaylist() {
     patterns: patterns
   };
 }
-function applyPlaylistSnap(snap) {
+export function applyPlaylistSnap(snap) {
   if (!snap) return;
   const p = state.playlist;
   p.rowCount = snap.rowCount || 4;
@@ -770,7 +780,7 @@ function applyPlaylistSnap(snap) {
   if (cc) cc.value = String(p.clipCount || 0);
   renderPlaylist();
 }
-function exportPlaylistFile() {
+export function exportPlaylistFile() {
   const blob = new Blob([JSON.stringify({ kind: 'murf-playlist', list: snapshotPlaylist() }, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -779,7 +789,7 @@ function exportPlaylistFile() {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   setStatus('Playlist file saved');
 }
-function importPlaylistFile(ev) {
+export function importPlaylistFile(ev) {
   const file = ev.target.files && ev.target.files[0];
   ev.target.value = '';
   if (!file) return;
@@ -795,7 +805,7 @@ function importPlaylistFile(ev) {
   };
   reader.readAsText(file);
 }
-function refreshPlListSelect() {
+export function refreshPlListSelect() {
   const sel = document.getElementById('plListSelect');
   if (!sel) return;
   const lib = loadListLibrary();
@@ -809,7 +819,7 @@ function refreshPlListSelect() {
   });
   if (cur && lib[cur]) sel.value = cur;
 }
-function fillPlClipCount() {
+export function fillPlClipCount() {
   const sel = document.getElementById('plClipCount');
   if (!sel) return;
   if (!sel.options.length) {

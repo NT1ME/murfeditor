@@ -1,8 +1,26 @@
 // Project save/load (merge-on-open) and the Send state / Send panel buttons.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // Version of the saved-project format. Bump it when the shape changes, and
 // teach migrateProject() how to bring older files up to date.
+
+import { DUMP_GAP_MS } from './constants.js';
+import { cancelPendingJobs } from './timers.js';
+import { persistSession, state } from './state.js';
+import { setStatus } from './midi-io.js';
+import { isMidiTabActive, saveMidiRoles, saveRemoteMappings } from './map-external.js';
+import { setClockSource } from './external-clock.js';
+import { renderMidiTab } from './midi-tab.js';
+import { sendPC } from './output.js';
+import { sendCurrentPattern } from './pattern-sysex.js';
+import { buildGrid } from './pattern-grid.js';
+import { refreshRowSelect } from './pattern-toolbar.js';
+import { flashBtn } from './performance.js';
+import { applyPanel, loadLibrary, loadRows, mergeNamed, panelJobs, refreshLibrarySelect, sendPanelStaggered, snapshotPanel, writeLibrary, writeRows } from './library.js';
+import { applyKbdHints, loadDigitMap, writeDigitMap } from './help-and-hints.js';
+import { defaultCustomDivs, refreshClipSelect, stopTimer, updateBankLabel, updateClockReadout, writeClockClips } from './clock.js';
+import { applyPlaylistSnap, loadListLibrary, refreshPlListSelect, renderPlaylist, snapshotPlaylist, updateChainChrome, writeListLibrary } from './playlist.js';
+import { seqStopSilent } from './sequencer.js';
+
 const PROJECT_VERSION = 2;
 
 // Brings an older project file up to the current shape (in place) and says
@@ -14,7 +32,7 @@ function migrateProject(p) {
   return { newer: v > PROJECT_VERSION };
 }
 
-function collectProject() {
+export function collectProject() {
   return {
     v: PROJECT_VERSION,
     pattern: {
@@ -163,7 +181,7 @@ function sendAppState() {
   setStatus('Sending state...');
 }
 
-function initProjectControls() {
+export function initProjectControls() {
   document.getElementById('btnSendState')?.addEventListener('click', sendAppState);
   document.getElementById('btnSendPanel')?.addEventListener('click', () => {
     const n = sendPanelStaggered(release => {

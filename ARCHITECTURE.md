@@ -8,15 +8,19 @@ known tidy-ups see `CLEANUP.md`.
 ## The shape of it
 
 A static web page with no build step. `index.html` is markup only; styles are
-in `css/app.css`; behaviour is 24 plain `<script>` files in `js/`. They are
-**classic scripts that share one global scope**, not ES modules: a function
-declared in one file is callable from any other, and the order in `index.html`
-is the load order. Nothing runs at load except `boot()` (the last line of
-`js/boot.js`), so file order only matters for top-level `const`/`let`
-that other files read at load time (`storage.js` and `constants.js` therefore load first).
+in `css/app.css`; behaviour is ES modules in `js/`. `index.html` loads one
+module, `js/main.js`, which imports the rest and calls `boot()`. Each file
+says what it needs at the top (`import { … } from './x.js'`) and marks what it
+offers to others with `export`, so the dependencies are written down rather
+than implied. Nothing runs at load except creating the job groups
+(`timers.js`) and `boot()`.
+
+Because they are modules, the page has to be served over http(s): GitHub
+Pages, or any local web server (`npx serve`, `python3 -m http.server`).
+Opening `index.html` straight from disk won't run the scripts.
 
 Runs on GitHub Pages straight from `main`. Needs a browser with Web MIDI
-(Chrome/Edge).
+(Chrome/Edge, MIDIWeb on iPad).
 
 ```
 index.html            markup
@@ -26,11 +30,14 @@ tests/                headless browser tests   -> npm test
 scripts/lint.js       lint across all js files -> npm run lint
 ```
 
-## Files, in load order
+## Files
 
 | File | What it owns |
 |---|---|
+| `main.js` | Entry point: imports every module, exposes them for debugging, calls `boot()`. |
+| `debug.js` | Puts every module's exports on `window` (read-only) for the browser console and the tests. |
 | `constants.js` | Named timing and note constants, each with why the number is what it is. |
+| `timers.js` | Job groups for pending MIDI work (Set chain, dump queue, Send state) that a Halt cancels together. |
 | `storage.js` | Every `localStorage` key and the only read/write path (`storageRead`/`storageWrite`). |
 | `state.js` | The single `state` object, undo/redo history, session persistence. |
 | `midi-io.js` | Web MIDI ports (`initMIDI`, port pickers) and **`midiSend`**, the one function everything is sent through. |
@@ -49,10 +56,11 @@ scripts/lint.js       lint across all js files -> npm run lint
 | `help-and-hints.js` | Digit-key maps, on-screen key hints, help overlay. |
 | `clock.js` | **The transport**: divisions, tempo, Play/Stop, tick scheduling, clip recording/playback, Division hold-and-send. |
 | `project.js` | Save/open project (merge on open), Send state. |
-| `shortcuts.js` | The global `keydown` handler. Transport and Cmd shortcuts are tables (`GLOBAL_SHORTCUTS`, `CMD_SHORTCUTS`); the single-key pattern/performance shortcuts are still an `if` chain. |
+| `shortcuts.js` | The global `keydown` handler: transport and Cmd shortcuts are tables (`GLOBAL_SHORTCUTS`, `CMD_SHORTCUTS`), the rest run as named steps (`handleTabKey`, `handlePatternKeys`, …). |
 | `playlist.js` | Playlist: rows, chains, clip rows, the SysEx dump queue, Set chain. |
 | `sequencer.js` | Sequencer tab: the Trigger/Sustain/Mute/CC grid and its playback. |
 | `playlist-init.js` | Event wiring for the Playlist page. |
+| `version.js` | The build stamp shown in the status bar (written by `npm run stamp`). |
 | `boot.js` | `boot()`: calls every `init…()` in order and starts MIDI. |
 
 ## How a tick flows
@@ -85,10 +93,16 @@ caller (sendCC / sendPC / notes / sysex / clock)
 ```
 
 `midiSend` is the only place that touches `state.output`. It handles a
-stalled port, the activity LED and the Log tab. Two things sit *around* it
-because the MuRF is fragile (see below): `state.clock.sysexBusyUntil` (no
-clock bytes during a SysEx dump) and `state.clock.halted` (no SysEx/PC while
-halted).
+stalled port, the activity LED and the Log tab. Things sit *around* it because
+the MuRF is fragile (see below): `state.clock.sysexBusyUntil` (no clock bytes
+during a SysEx dump), `state.clock.halted` (no SysEx/PC while halted), and
+`state.busy` (a dump, Set chain or panel send in flight).
+
+Work that finishes later on a timer (Set chain, the dump queue, the end of
+Send state) is scheduled through a job group in `timers.js`, never a bare
+`setTimeout`. `haltPattern()` cancels every group before it sends the Halt, so
+a late Program Change or SysEx can never land on a halted MuRF. Note-offs and
+cosmetic timers stay plain `setTimeout` on purpose.
 
 ## Where to start
 
@@ -132,7 +146,8 @@ npm run check      both
 `tests/lib.js` provides a fake MIDI output and input so the real code paths
 run without hardware. Each `tests/*.test.js` file covers one area (transport,
 external clock + relay, Send panel, Division map + hold, clip repeat, project
-load, every shortcut, keyboard-driven pattern editing, a UI smoke sweep). CI runs lint and tests on every push.
+load, every shortcut, keyboard focus, keyboard-driven pattern editing, Halt
+cancelling pending work, a UI smoke sweep). CI runs lint and tests on every push.
 
 What tests can't see is the MuRF itself: anything touching the send path still
 needs a check on the real box.
@@ -144,5 +159,9 @@ needs a check on the real box.
   through `midiSend`.
 * Comments say **why** (especially hardware reasons), not the history of how
   a bug was found; that belongs in the commit message.
-* Don't guard calls with `typeof x === 'function'`. Everything is loaded
-  before anything runs; a misspelled name should fail loudly (lint catches it).
+* Import what you use; export only what another file (or a test) needs. Lint
+  fails on an undefined name or an unused import.
+* A module can't assign another module's variable. Shared, changing state
+  lives on the `state` object (for example `state.busy`).
+* Pending MIDI work goes through a job group (`timers.js`), so a Halt can
+  cancel it.

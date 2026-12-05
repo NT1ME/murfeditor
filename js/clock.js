@@ -1,7 +1,20 @@
 // Transport clock: divisions, tempo, clips recording/playback, Division hold.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
-const CLOCK_DIVS = [
+import { CLIPS_KEY, storageRead, storageWrite } from './storage.js';
+import { DIVISION_LOCK_DELAY_MS, MAX_TAKE_TICKS, TICKS_PER_BAR, TICKS_PER_QUARTER } from './constants.js';
+import { state } from './state.js';
+import { midiChannelByte, midiSend, setStatus } from './midi-io.js';
+import { setExtRelayToOutput } from './external-clock.js';
+import { haltPattern, pauseAll, resetAll, sendCC, sendStep108, ticksPerStep, unstickPerfUi, updatePlayheads } from './output.js';
+import { flashBtn, releaseAllLatched } from './performance.js';
+import { refreshLibrarySelect, writeLibrary } from './library.js';
+import { openConfirm, openNameModal } from './tabs-and-focus.js';
+import { initProjectControls } from './project.js';
+import { playlistOnPlay, playlistOnTick, releaseClipHeld } from './playlist.js';
+import { seqOnTick, seqStopSilent } from './sequencer.js';
+
+
+export const CLOCK_DIVS = [
   { name: '4 bars', cc: 3, ticks: 384 },
   { name: '3 bars', cc: 9, ticks: 288 },
   { name: '2 bars', cc: 16, ticks: 192 },
@@ -27,7 +40,7 @@ const CLOCK_DIVS = [
 // from the MuRF manual (4 bars is 0-6, 3 bars is 7-12, ... 64th is 122-127).
 // The cc in CLOCK_DIVS is a representative value inside the same range.
 const DIV_CC_LOWER = [0, 7, 13, 20, 26, 33, 39, 45, 52, 58, 65, 71, 77, 84, 90, 97, 103, 109, 116, 122];
-function divisionIndexForCC(v) {
+export function divisionIndexForCC(v) {
   v = Math.max(0, Math.min(127, v | 0));
   let i = 0;
   while (i + 1 < DIV_CC_LOWER.length && v >= DIV_CC_LOWER[i + 1]) i++;
@@ -36,16 +49,16 @@ function divisionIndexForCC(v) {
 const DIV_STRAIGHT = [0, 1, 2, 4, 7, 10, 13, 15, 17, 19];
 const DIV_DOTTED = [3, 5, 8, 11, 14, 16, 18, 6, 9, 12];
 const DIV_BANK_NAMES = ['Straight', 'Dotted/trip', 'Custom'];
-function defaultCustomDivs() { return DIV_STRAIGHT.slice(); }
+export function defaultCustomDivs() { return DIV_STRAIGHT.slice(); }
 
-function recordEvent(ev) {
+export function recordEvent(ev) {
   const c = state.clock;
   if (!c.recording) return;
   if (c.take.length >= 10000) { punchOut(); setStatus('Clip hit 10k events'); return; }
   ev.t = c.tick;
   c.take.push(ev);
 }
-function sendRT(b) {
+export function sendRT(b) {
   midiSend([b]);
 }
 function longestBand() {
@@ -80,7 +93,7 @@ function updateClipProgress() {
     }
   }
 }
-function updateClockReadout() {
+export function updateClockReadout() {
   const c = state.clock;
   const d = CLOCK_DIVS[c.div] || CLOCK_DIVS[15];
   const steps = longestBand();
@@ -103,7 +116,7 @@ function updateClockReadout() {
   document.getElementById('btnClipHalt')?.classList.toggle('on', c.clipMode === 'halt');
   updateClipProgress();
 }
-function setClockArmed(on) {
+export function setClockArmed(on) {
   const c = state.clock;
   c.armed = !!on;
   sendCC(89, c.armed ? 127 : 0);
@@ -111,19 +124,19 @@ function setClockArmed(on) {
   if (tog) tog.classList.toggle('on', c.armed);
   updateClockReadout();
 }
-function toggleClockArm() {
+export function toggleClockArm() {
   setClockArmed(!state.clock.armed);
   setStatus(state.clock.armed ? 'Clock Sync on' : 'Clock Sync off');
 }
-function armClockOn() {
+export function armClockOn() {
   if (!state.clock.armed) setClockArmed(true);
 }
-function bumpBpm(delta) {
+export function bumpBpm(delta) {
   const next = Math.max(20, Math.min(300, (state.clock.bpm || 120) + delta));
   applyBpm(next);
 }
 // Milliseconds between MIDI clock ticks at a tempo (tempo is floored at 20 bpm).
-function tickMsForBpm(bpm) {
+export function tickMsForBpm(bpm) {
   return 60000 / Math.max(20, bpm) / TICKS_PER_QUARTER;
 }
 function applyBpm(next) {
@@ -145,7 +158,7 @@ function applyBpm(next) {
   updateClockReadout();
   setStatus('BPM ' + next);
 }
-function applyDivision() {
+export function applyDivision() {
   state.clock.divPending = false;
   const d = CLOCK_DIVS[state.clock.div];
   if (d) {
@@ -180,7 +193,7 @@ function flushPendingDivision() {
   applyDivision();
   setStatus('Division ' + (CLOCK_DIVS[c.div] || {}).name + ' sent');
 }
-function requestDivision(i) {
+export function requestDivision(i) {
   const c = state.clock;
   if (i === c.div && !c.divPending) return;
   c.div = i;
@@ -193,14 +206,14 @@ function requestDivision(i) {
   setStatus('Division ' + CLOCK_DIVS[i].name + ' held - ' + why + '. It sends once that clears.');
   if (!divisionFlushTimer) divisionFlushTimer = setInterval(flushPendingDivision, 100);
 }
-function currentBankSlots() {
+export function currentBankSlots() {
   const b = state.clock.bank || 0;
   if (b === 1) return DIV_DOTTED;
   if (b === 2) return (state.clock.customDivs && state.clock.customDivs.length === 10)
     ? state.clock.customDivs : defaultCustomDivs();
   return DIV_STRAIGHT;
 }
-function updateBankLabel() {
+export function updateBankLabel() {
   const el = document.getElementById('divBankLabel');
   if (el) el.textContent = DIV_BANK_NAMES[state.clock.bank || 0];
 }
@@ -215,18 +228,18 @@ function setDivisionIndex(i, announce) {
     setStatus((DIV_BANK_NAMES[state.clock.bank] || 'Div') + ' → ' + (d ? d.name : i));
   }
 }
-function jumpBankSlot(slot) {
+export function jumpBankSlot(slot) {
   const list = currentBankSlots();
   const idx = list[slot];
   if (idx == null) return;
   setDivisionIndex(idx, true);
 }
-function cycleDivBank() {
+export function cycleDivBank() {
   state.clock.bank = ((state.clock.bank || 0) + 1) % 3;
   updateBankLabel();
   setStatus('Division bank: ' + DIV_BANK_NAMES[state.clock.bank]);
 }
-function mapCustomSlot(slot) {
+export function mapCustomSlot(slot) {
   if (!state.clock.customDivs || state.clock.customDivs.length !== 10) {
     state.clock.customDivs = defaultCustomDivs();
   }
@@ -261,7 +274,7 @@ function finishClipNatural() {
     setStatus('Clip ended — clock still running');
   }
 }
-function clockTick() {
+export function clockTick() {
   const c = state.clock;
   if (!c.running) return;
   if (!c.halted) {
@@ -291,12 +304,12 @@ function clockTick() {
   playlistOnTick();
   seqOnTick();
 }
-function lightPerfNote(note, on) {
+export function lightPerfNote(note, on) {
   document.querySelectorAll('.key[data-note="' + note + '"]').forEach(el => {
     el.classList.toggle('active', !!on);
   });
 }
-function playClipEvent(ev) {
+export function playClipEvent(ev) {
   if (ev.kind === 'on') {
     midiSend([0x90 | midiChannelByte(), ev.note, ev.vel || 100]);
     lightPerfNote(ev.note, true);
@@ -333,7 +346,7 @@ function playClipEvent(ev) {
     if (ev.cc === 89) state.clock.armed = ev.val >= 64;
   }
 }
-function sendClockAt(when) {
+export function sendClockAt(when) {
   if (!state.clock.running || !state.clock.armed) return;
   // startTimer()'s internal loop already never reaches this call while
   // a SysEx dump is in flight (it resyncs f8Sent instead) - this check
@@ -344,7 +357,7 @@ function sendClockAt(when) {
   if (performance.now() < (state.clock.sysexBusyUntil || 0)) return;
   midiSend([0xF8], when, true);
 }
-function startTimer() {
+export function startTimer() {
   stopTimer();
   const c = state.clock;
   // Externally clocked: ticks are driven one at a time by incoming
@@ -389,11 +402,11 @@ function startTimer() {
   };
   c.raf = requestAnimationFrame(loop);
 }
-function stopTimer() {
+export function stopTimer() {
   if (state.clock.timer) { clearInterval(state.clock.timer); state.clock.timer = null; }
   if (state.clock.raf) { cancelAnimationFrame(state.clock.raf); state.clock.raf = null; }
 }
-function clockPlay(fromStart, opts) {
+export function clockPlay(fromStart, opts) {
   const c = state.clock;
   // skipArm: used when Start/Continue arrives from an external clock
   // we're following - that source is explicitly not MIDI Clock Sync
@@ -437,13 +450,13 @@ function startClipPlayback() {
   updateClipProgress();
   setStatus('Playing clip (' + (c.clipMode || 'loop') + ')');
 }
-function stopClipPlayback() {
+export function stopClipPlayback() {
   const c = state.clock;
   c.playClip = false;
   updateClockReadout();
   setStatus('Clip stopped');
 }
-function clockStopDevice() {
+export function clockStopDevice() {
   const c = state.clock;
   c.running = false;
   stopTimer();
@@ -458,7 +471,7 @@ function clockStopDevice() {
   if (state.sequencer) seqStopSilent();
   releaseClipHeld();
 }
-function punchOut() {
+export function punchOut() {
   const c = state.clock;
   if (!c.recording) { c.recArm = !c.recArm; updateClockReadout(); setStatus(c.recArm ? 'Rec armed' : 'Rec off'); return; }
   c.recording = false; c.recArm = false;
@@ -469,10 +482,10 @@ function punchOut() {
 function loadClockClips() {
   state.clock.clips = storageRead(CLIPS_KEY, {});
 }
-function writeClockClips() {
+export function writeClockClips() {
   storageWrite(CLIPS_KEY, state.clock.clips);
 }
-function refreshClipSelect() {
+export function refreshClipSelect() {
   const sel = document.getElementById('clipSelect');
   if (!sel) return;
   const keep = sel.value;
@@ -607,7 +620,7 @@ function initClipLibraryControls() {
   });
 }
 
-function initClock() {
+export function initClock() {
   initTransportControls();
   initClipLibraryControls();
   initProjectControls();

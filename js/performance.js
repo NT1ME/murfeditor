@@ -1,8 +1,13 @@
 // Performance input: keyboard, stack, latch, computer-key notes.
-// (Classic script: shares one global scope with the other js/*.js files; load order is in index.html.)
 
 // ---------- Keyboard / Performance ----------
-const NOTE_MAPS = {
+
+import { MURF_NOTE_CLOCK_RESET, MURF_NOTE_STEP } from './constants.js';
+import { state } from './state.js';
+import { setStatus } from './midi-io.js';
+import { pulseNote, sendCC, sendNoteOff, sendNoteOn, updatePlayheads } from './output.js';
+
+export const NOTE_MAPS = {
   // Filter 1-8 white keys
   mute:      [24, 26, 28, 29, 31, 33, 35, 36],      // C1-C2 area
   triggered: [48, 50, 52, 53, 55, 57, 59, 60],  // C3-C4
@@ -10,7 +15,7 @@ const NOTE_MAPS = {
   step:      [108]
 };
 
-function initKeyboard() {
+export function initKeyboard() {
   const kb = document.getElementById('keyboard');
   // Mono stack for Sustained: last-note priority, release returns to previously held note
   // Each entry: { note, pointerId }
@@ -189,9 +194,9 @@ const PERF_KEY_ROWS = {
   triggered: 'qwertyui',
   sustained: 'asdfghjk'
 };
-const perfHeld = new Map();
+export const perfHeld = new Map();
 
-function initStack() {
+export function initStack() {
   function paint(id, mode) {
     const el = document.getElementById(id);
     if (!el) return;
@@ -302,14 +307,14 @@ function initStack() {
   });
 }
 
-const perfLatched = new Set();
+export const perfLatched = new Set();
 function applyLatchLights() {
   document.querySelectorAll('.key[data-note]').forEach(el => {
     const n = parseInt(el.dataset.note, 10);
     if (perfLatched.has(n)) el.classList.add('active');
   });
 }
-function modeOfNote(note) {
+export function modeOfNote(note) {
   for (const m of ['mute', 'triggered', 'sustained']) {
     if ((NOTE_MAPS[m] || []).includes(note)) return m;
   }
@@ -327,7 +332,7 @@ function releaseNote(note) {
   perfLatched.delete(note);
   document.querySelectorAll('.key[data-note="' + note + '"]').forEach(el => el.classList.remove('active'));
 }
-function releaseAllLatched() {
+export function releaseAllLatched() {
   [...perfLatched].forEach(releaseNote);
 }
 function stealBand(note) {
@@ -359,7 +364,7 @@ function toggleLatch() {
 // MIDI note from which port" instead of "which computer key" - and,
 // unlike the computer-keyboard handler, not gated to the Keyboard/Stack
 // tab being on screen.
-function performExternalNoteOn(note, heldKey) {
+export function performExternalNoteOn(note, heldKey) {
   const mode = modeOfNote(note);
   if (mode == null || perfHeld.has(heldKey)) return;
   const canLatch = state.latch && (mode === 'mute' || mode === 'sustained');
@@ -370,7 +375,7 @@ function performExternalNoteOn(note, heldKey) {
   if (canLatch) perfLatched.add(note);
   document.querySelectorAll('.key[data-note="' + note + '"]').forEach(el => el.classList.add('active'));
 }
-function performExternalNoteOff(heldKey) {
+export function performExternalNoteOff(heldKey) {
   if (!perfHeld.has(heldKey)) return;
   const { note, mode } = perfHeld.get(heldKey);
   perfHeld.delete(heldKey);
@@ -379,7 +384,7 @@ function performExternalNoteOff(heldKey) {
   releaseNote(note);
 }
 
-function initPerfComputerKeys() {
+export function initPerfComputerKeys() {
   document.getElementById('btnLatch')?.addEventListener('click', toggleLatch);
   document.getElementById('btnStackLatch')?.addEventListener('click', toggleLatch);
   function fire108() {
@@ -441,19 +446,19 @@ function initPerfComputerKeys() {
   document.addEventListener('keyup', up);
 }
 
-function setPerfMode(mode) {
+export function setPerfMode(mode) {
   const btn = document.querySelector('[data-mode="' + mode + '"]');
   if (btn) btn.click();
 }
 
-function flashBtn(id) {
+export function flashBtn(id) {
   const el = document.getElementById(id);
   if (!el) return;
   el.classList.add('pressed');
   setTimeout(() => el.classList.remove('pressed'), 140);
 }
 
-function activeTab() {
+export function activeTab() {
   return document.querySelector('.tab.active')?.dataset.tab || 'main';
 }
 
@@ -462,14 +467,14 @@ function noteName(n) {
   return names[n % 12] + (Math.floor(n / 12) - 1);
 }
 
-function spanRange(a, b) {
+export function spanRange(a, b) {
   const lo = Math.min(a, b), hi = Math.max(a, b);
   const out = [];
   for (let i = lo; i <= hi; i++) out.push(i);
   return out;
 }
 
-function initGlobalResets() {
+export function initGlobalResets() {
   document.getElementById('btnGlobalPatternReset').addEventListener('click', () => {
     sendCC(90, 127);
     state.clock.seqStep = 0;
