@@ -1,5 +1,7 @@
 # MF-105M Virtual Controller
 
+**▶ [Open the app](https://nt1me.github.io/murfeditor/)**
+
 This is a single-page Web MIDI editor and live performance controller for the
 Moog MIDI MuRF (MF-105M). It runs entirely in the browser and talks to the
 hardware over MIDI — there is no connection back the other way. The MuRF
