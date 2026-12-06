@@ -352,6 +352,94 @@ Sending a value in the division that's already current does nothing.
 
 ---
 
+## Part 8: Run the VC on the iPad
+
+*Unlike Parts 1–7, this part is a plan that hasn't been tried end to end on the
+real rig yet. Treat the "check this first" step below as essential.*
+
+Everything so far assumes the VC runs on the Mac next to Ableton, with clock
+over the IAC bus. To run it on the iPad instead, the iPad gets its own hub
+(the MuRF plugs into that) and talks to the Mac over one Ethernet cable.
+Clock and Push notes travel over that cable as Network MIDI, and TouchOSC
+shares the same cable.
+
+**Why not plug the iPad into the Mac with IDAM?** The iPad's single USB-C port
+can't be a *device* for the Mac and a *host* for its own hub at the same time.
+With IDAM running, nothing plugged into the iPad works, so the MuRF couldn't
+connect to it. Ethernet avoids that.
+
+**What you need**
+
+- A USB-C hub for the iPad that does three things at once: charging
+  pass-through, an Ethernet port, and a USB port.
+- A class-compliant USB MIDI interface (one that needs no driver) on that hub,
+  connected to the MuRF.
+- A USB-to-Ethernet adapter on the MacBook's hub (or the Mac mini's built-in
+  Ethernet port).
+- One ordinary Ethernet cable (Cat5e or Cat6) from the iPad hub to the Mac.
+  No router or switch, and no special cable.
+
+**Check this first, before buying anything.** Open the VC in MIDIWeb on the
+iPad, set up Network MIDI (step 3 below), and look at the VC's **MIDI** tab.
+If **Network Session 1** never shows up as an input, this setup won't work
+in MIDIWeb and the rest isn't worth buying.
+
+**One-time setup**
+
+1. **Give both ends a fixed address.** Without a router they'd eventually pick
+   their own, but that can take a minute and can change. With fixed ones the
+   link is instant and TouchOSC always knows where to send.
+   - Mac: System Settings → Network → the USB Ethernet adapter → Details →
+     TCP/IP → Configure IPv4: **Manually**. IP `192.168.50.1`, subnet mask
+     `255.255.255.0`, Router blank.
+   - iPad: Settings → Ethernet (it appears once the hub is plugged in) → the
+     adapter → Configure IP → **Manual**. IP `192.168.50.2`, subnet
+     `255.255.255.0`, Router blank.
+
+   Leaving Router blank keeps both devices on Wi-Fi for the internet; the
+   cable only carries what goes between them.
+2. **Bring your work over.** Each browser keeps its own saved patterns, rows,
+   clips and playlists, so the iPad's VC starts empty. On the Mac's VC press
+   **Save project** (Cmd+Shift+S), get the file to the iPad (AirDrop or
+   iCloud), then **Open project** (Cmd+Shift+O) on the iPad. It merges and
+   sends nothing to the MuRF.
+3. **Network MIDI.** With the VC open on the iPad, on the Mac open Audio MIDI
+   Setup → Window → **Show MIDI Studio** → the globe icon (Network). Create a
+   session, tick it on, find the iPad in the Directory list and click
+   **Connect**.
+4. **Ableton.** In Live's MIDI preferences, under outputs, turn on **Sync**
+   (clock) and **Track** (Push notes) for **Network Session 1**.
+5. **The VC on the iPad**, MIDI tab:
+   - Output: the USB MIDI interface on the iPad's hub (the MuRF).
+   - Input **Network Session 1**: turn on **Sync** and **Track**.
+   - Turn on **Relay → MuRF** (it appears next to the EXT badge once Sync is
+     on). The MuRF's clock should go *through* the VC, never straight from
+     Ableton. The VC holds clock back while a pattern dump is going out, and
+     a clock byte landing inside a dump can lock up the MuRF's MIDI.
+6. **Division from Ableton (Part 7)** needs learning again. A mapping
+   remembers the port it came from, and on the iPad that's Network Session 1,
+   not the IAC bus. Route the Division track to Network Session 1 and repeat
+   Part 7's learn steps.
+7. **TouchOSC** on the iPad: send to `192.168.50.1` (the Mac) on the port your
+   Ableton or Max device listens on. If the Mac sends anything back, it goes to
+   `192.168.50.2`.
+
+**Things to watch**
+
+- **Wired only for clock.** Over the cable, Network MIDI adds about a
+  millisecond. Over Wi-Fi it can spike by tens of milliseconds, which is fine
+  for TouchOSC knobs but not for clock.
+- **It isn't zero latency.** The browser relaying each tick can add a few
+  milliseconds of wobble. If the MuRF sits slightly behind Ableton, nudge
+  **MIDI Clock Sync Delay** for Network Session 1 in Live's MIDI preferences.
+- **Check it before a gig.** Play a pattern against Ableton for a few minutes
+  and watch the MuRF's sync LED. If it wanders, go back to running the VC on
+  the Mac with the IAC bus. That's the setup with the fewest moving parts.
+- **After an update to the app,** force-quit MIDIWeb and reopen it, then check
+  the build stamp at the bottom right of the VC.
+
+---
+
 ## Gotchas, in one place
 
 - Arrows dead? Press **G**.

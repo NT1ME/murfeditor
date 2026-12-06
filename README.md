@@ -59,7 +59,7 @@ animation. All the slots this app treats as "editable" for patterns are
 | [Clips and Playlist pages](docs/clips-and-playlist.md) | Recording takes, chaining patterns, clip rows, Set chain |
 | [Sequencer page](docs/sequencer.md) | Programming Trigger / Sustain / Mute notes and CC lanes ahead of time |
 | [Log, MIDI, mapping and the MIDI reference](docs/midi-and-mapping.md) | Ports and roles, following an external clock, Map External, Division from Ableton, the CC and note table |
-| [Tutorial](TUTORIAL.md) | Hands-on: edit patterns, record clips, drive Division from Ableton |
+| [Tutorial](TUTORIAL.md) | Hands-on: edit patterns, record clips, drive Division from Ableton, run the VC on the iPad |
 
 For how the code is organised see [ARCHITECTURE.md](ARCHITECTURE.md).
 
